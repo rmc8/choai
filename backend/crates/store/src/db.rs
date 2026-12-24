@@ -3,6 +3,9 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use rusqlite::{Connection, Transaction};
 
+use choai_core::ledger::assets::{
+    DepreciationEntry, DepreciationPost, DepreciationPostSummary, FixedAsset, NewFixedAsset,
+};
 use choai_core::{
     Account, BalanceSheet, FiscalYear, FiscalYearStatus, GeneralLedger, Journal, JournalBook,
     NewJournal, OpeningBalance, ProfitAndLoss, TaxYear, TrialBalance, VerificationReport,
@@ -383,6 +386,93 @@ impl Db {
     /// 会計年度が無い、または保存値が不正な場合。
     pub fn balance_sheet(&self, year: TaxYear) -> Result<BalanceSheet, StoreError> {
         self.with_conn(|conn| crate::ledger::balance_sheet(conn, year))
+    }
+
+    /// 固定資産を作成する。
+    ///
+    /// # Errors
+    ///
+    /// 入力検証失敗、少額特例の上限超過、勘定科目の不整合、`SQLite` エラー。
+    pub fn create_fixed_asset(&self, input: &NewFixedAsset) -> Result<FixedAsset, StoreError> {
+        let mut guard = self.lock();
+        crate::ledger::create_fixed_asset(&mut guard, input)
+    }
+
+    /// 固定資産を取得する。
+    ///
+    /// # Errors
+    ///
+    /// クエリまたは保存値の変換に失敗した場合。
+    pub fn get_fixed_asset(&self, id: i64) -> Result<Option<FixedAsset>, StoreError> {
+        self.with_conn(|conn| crate::ledger::get_fixed_asset(conn, id))
+    }
+
+    /// 固定資産の一覧を ID 昇順で返す。
+    ///
+    /// # Errors
+    ///
+    /// クエリまたは保存値の変換に失敗した場合。
+    pub fn list_fixed_assets(&self) -> Result<Vec<FixedAsset>, StoreError> {
+        self.with_conn(crate::ledger::list_fixed_assets)
+    }
+
+    /// 固定資産を更新する。
+    ///
+    /// # Errors
+    ///
+    /// 資産が無い、記帳済み償却費がある、入力検証失敗、`SQLite` エラー。
+    pub fn update_fixed_asset(
+        &self,
+        id: i64,
+        input: &NewFixedAsset,
+    ) -> Result<FixedAsset, StoreError> {
+        let mut guard = self.lock();
+        crate::ledger::update_fixed_asset(&mut guard, id, input)
+    }
+
+    /// 固定資産を削除する。
+    ///
+    /// # Errors
+    ///
+    /// 資産が無い、償却エントリがある、`SQLite` エラー。
+    pub fn delete_fixed_asset(&self, id: i64) -> Result<(), StoreError> {
+        let mut guard = self.lock();
+        crate::ledger::delete_fixed_asset(&mut guard, id)
+    }
+
+    /// 資産の償却スケジュールを返す。
+    ///
+    /// # Errors
+    ///
+    /// 資産が無い、計算が失敗した場合。
+    pub fn depreciation_schedule(
+        &self,
+        asset_id: i64,
+        through_year: TaxYear,
+    ) -> Result<Vec<DepreciationEntry>, StoreError> {
+        self.with_conn(|conn| crate::ledger::depreciation_schedule(conn, asset_id, through_year))
+    }
+
+    /// 指定年度の記帳済み償却費を返す。
+    ///
+    /// # Errors
+    ///
+    /// クエリまたは保存値の変換に失敗した場合。
+    pub fn list_depreciation_posts(
+        &self,
+        year: TaxYear,
+    ) -> Result<Vec<DepreciationPost>, StoreError> {
+        self.with_conn(|conn| crate::ledger::list_depreciation_posts(conn, year))
+    }
+
+    /// 対象年の未記帳の償却費を資産ごとに仕訳化する。
+    ///
+    /// # Errors
+    ///
+    /// 会計年度が無い・閉じている、検証失敗、記帳済み償却費との競合、`SQLite` エラー。
+    pub fn post_depreciation(&self, year: TaxYear) -> Result<DepreciationPostSummary, StoreError> {
+        let mut guard = self.lock();
+        crate::ledger::post_depreciation(&mut guard, year)
     }
 
     /// 帳簿全体を検査して結果を返す。

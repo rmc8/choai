@@ -1,6 +1,7 @@
 //! 帳簿ドメイン（会計年度・勘定科目・期首残高・仕訳・帳簿・照合）の永続化。
 
 mod accounts;
+mod assets;
 mod fiscal_years;
 mod journals;
 mod opening;
@@ -12,6 +13,10 @@ use choai_core::TaxYear;
 
 pub use accounts::{
     delete_account, get_account, insert_account, list_accounts, update_account_name,
+};
+pub use assets::{
+    create_fixed_asset, delete_fixed_asset, depreciation_schedule, get_fixed_asset,
+    list_depreciation_posts, list_fixed_assets, post_depreciation, update_fixed_asset,
 };
 pub use fiscal_years::{
     create_fiscal_year, get_fiscal_year, list_fiscal_years, set_fiscal_year_status,

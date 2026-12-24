@@ -253,26 +253,27 @@ fn insert_header(
     Ok(tx.last_insert_rowid())
 }
 
-/// 仕訳を作成する。会計年度は日付の暦年から導出し、`open` であることを要求する。
+/// 既存トランザクション内で仕訳を作成する（呼び出し側が commit / rollback する）。
 ///
 /// # Errors
 ///
 /// 会計年度が無い・閉じている、検証失敗、`content_hash` の重複、`SQLite` エラー。
-pub fn create_journal(conn: &mut Connection, input: &NewJournal) -> Result<Journal, StoreError> {
-    let tx = conn.transaction()?;
+pub(crate) fn insert_journal_tx(
+    tx: &rusqlite::Transaction<'_>,
+    input: &NewJournal,
+) -> Result<Journal, StoreError> {
     let fiscal_year = fiscal_year_of(&input.date)?;
-    fiscal_years::ensure_open(&tx, fiscal_year)?;
-    let accounts = crate::ledger::list_accounts(&tx)?;
+    fiscal_years::ensure_open(tx, fiscal_year)?;
+    let accounts = crate::ledger::list_accounts(tx)?;
     let validated = validate_journal(input, &accounts)?;
-    if let Some(existing) = find_hash_conflict(&tx, &validated.content_hash, None)? {
+    if let Some(existing) = find_hash_conflict(tx, &validated.content_hash, None)? {
         return Err(StoreError::DuplicateContentHash(format!(
             "{} (journal {existing})",
             validated.content_hash
         )));
     }
-    let id = insert_header(&tx, input, fiscal_year, &validated.content_hash)?;
-    insert_lines(&tx, id, &input.lines)?;
-    tx.commit()?;
+    let id = insert_header(tx, input, fiscal_year, &validated.content_hash)?;
+    insert_lines(tx, id, &input.lines)?;
     Ok(Journal {
         id,
         fiscal_year,
@@ -283,6 +284,18 @@ pub fn create_journal(conn: &mut Connection, input: &NewJournal) -> Result<Journ
         content_hash: validated.content_hash,
         lines: input.lines.clone(),
     })
+}
+
+/// 仕訳を作成する。会計年度は日付の暦年から導出し、`open` であることを要求する。
+///
+/// # Errors
+///
+/// 会計年度が無い・閉じている、検証失敗、`content_hash` の重複、`SQLite` エラー。
+pub fn create_journal(conn: &mut Connection, input: &NewJournal) -> Result<Journal, StoreError> {
+    let tx = conn.transaction()?;
+    let journal = insert_journal_tx(&tx, input)?;
+    tx.commit()?;
+    Ok(journal)
 }
 
 fn audit_value(journal: &Journal) -> Result<Value, StoreError> {

@@ -3,7 +3,8 @@ use std::collections::HashSet;
 use rusqlite::Connection;
 use serde_json::Value;
 
-use choai_core::{VerificationReport, VerifyCode, VerifyIssue, verify_records};
+use choai_core::ledger::assets::{DepreciationPost, FixedAsset, verify_asset_records};
+use choai_core::{Side, TaxCategory, VerificationReport, VerifyCode, VerifyIssue, verify_records};
 
 use crate::backup::integrity_check;
 use crate::error::StoreError;
@@ -24,8 +25,18 @@ pub fn verify_ledger(conn: &Connection) -> Result<VerificationReport, StoreError
     let accounts = crate::ledger::list_accounts(conn)?;
     let openings = crate::ledger::opening::list_all(conn)?;
     let journals = crate::ledger::journals::list_all_journals(conn)?;
+    let assets = crate::ledger::list_fixed_assets(conn)?;
+    let posts = crate::ledger::assets::list_all_depreciation_posts(conn)?;
     let mut issues = verify_records(&accounts, &fiscal_years, &openings, &journals);
+    issues.extend(verify_asset_records(
+        &accounts,
+        &fiscal_years,
+        &assets,
+        &posts,
+    ));
     check_orphan_lines(conn, &mut issues)?;
+    check_asset_orphans(conn, &mut issues)?;
+    check_depreciation_journals(conn, &assets, &posts, &mut issues)?;
     check_audit_log(conn, &mut issues)?;
     check_audit_triggers(conn, &mut issues)?;
     check_integrity(conn, &mut issues)?;
@@ -57,6 +68,89 @@ fn check_orphan_lines(conn: &Connection, issues: &mut Vec<VerifyIssue>) -> Resul
                 "親仕訳が存在しない明細行があります: journal_id={journal_id}, line_no={line_no}"
             ),
         );
+    }
+    Ok(())
+}
+
+fn check_asset_orphans(conn: &Connection, issues: &mut Vec<VerifyIssue>) -> Result<(), StoreError> {
+    let mut stmt = conn.prepare(
+        "SELECT e.asset_id, e.fiscal_year
+         FROM depreciation_entries e LEFT JOIN fixed_assets a ON a.id = e.asset_id
+         WHERE a.id IS NULL ORDER BY e.asset_id, e.fiscal_year",
+    )?;
+    let rows = stmt.query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)))?;
+    for row in rows {
+        let (asset_id, fiscal_year) = row?;
+        push(
+            issues,
+            VerifyCode::DepreciationOrphan,
+            format!("asset:{asset_id}:{fiscal_year}"),
+            format!(
+                "資産が存在しない償却エントリがあります: asset_id={asset_id}, fiscal_year={fiscal_year}"
+            ),
+        );
+    }
+    Ok(())
+}
+
+fn check_depreciation_journals(
+    conn: &Connection,
+    assets: &[FixedAsset],
+    posts: &[DepreciationPost],
+    issues: &mut Vec<VerifyIssue>,
+) -> Result<(), StoreError> {
+    for post in posts {
+        let Some(journal_id) = post.journal_id else {
+            continue;
+        };
+        let entry = &post.entry;
+        let subject = format!("asset:{}:{}", entry.asset_id, entry.fiscal_year.year());
+        let journal = crate::ledger::get_journal(conn, journal_id)?;
+        let Some(journal) = journal else {
+            push(
+                issues,
+                VerifyCode::DepreciationJournalMissing,
+                subject,
+                format!("償却費の仕訳が存在しません: journal_id={journal_id}"),
+            );
+            continue;
+        };
+        let Some(asset) = assets.iter().find(|asset| asset.id == entry.asset_id) else {
+            continue;
+        };
+        let credit_code = asset
+            .accumulated_depreciation_account_code
+            .as_deref()
+            .unwrap_or(asset.asset_account_code.as_str());
+        let mut debit_ok = false;
+        let mut credit_ok = false;
+        for line in &journal.lines {
+            if line.amount != entry.depreciation || line.tax_category != TaxCategory::OutOfScope {
+                continue;
+            }
+            match line.side {
+                Side::Debit if line.account_code == asset.depreciation_expense_account_code => {
+                    debit_ok = true;
+                }
+                Side::Credit if line.account_code == credit_code => {
+                    credit_ok = true;
+                }
+                _ => {}
+            }
+        }
+        let matches = journal.fiscal_year == entry.fiscal_year
+            && journal.source == "fixed_asset"
+            && journal.lines.len() == 2
+            && debit_ok
+            && credit_ok;
+        if !matches {
+            push(
+                issues,
+                VerifyCode::DepreciationMismatch,
+                subject,
+                format!("償却費の仕訳が記帳内容と一致しません: journal_id={journal_id}"),
+            );
+        }
     }
     Ok(())
 }

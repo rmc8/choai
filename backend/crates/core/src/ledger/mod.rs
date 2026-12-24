@@ -5,6 +5,7 @@
 //! 永続化は [`crate`] ではなく `choai-store` が担う。
 
 mod account;
+pub mod assets;
 mod fiscal_year;
 mod journal;
 mod opening;
@@ -88,5 +89,60 @@ pub enum LedgerError {
         expected: i32,
         /// 実際の会計年度。
         actual: i32,
+    },
+    /// 固定資産名が空または長すぎる。
+    #[error("固定資産名が不正です")]
+    InvalidAssetName,
+    /// 固定資産の取得価額が正でない。
+    #[error("固定資産の取得価額は正の値である必要があります")]
+    InvalidAcquisitionCost(Yen),
+    /// 固定資産の耐用年数が 2..=50 の範囲外（未指定は 0）。
+    #[error("固定資産の耐用年数が不正です: {0}")]
+    InvalidUsefulLife(u16),
+    /// 業務供用日が取得日より前。
+    #[error("業務の用に供した日が取得日より前です")]
+    InvalidServiceStartDate,
+    /// 平成19年4月1日以前に取得した資産は対象外。
+    #[error("平成19年4月1日以前に取得した固定資産は対象外です: {0}")]
+    UnsupportedAcquisitionDate(crate::IsoDate),
+    /// 資産区分・取得日に対して償却方法が選べない。
+    #[error("資産区分 {class:?} では償却方法 {method:?} を選べません")]
+    MethodNotAllowed {
+        /// 資産区分。
+        class: assets::AssetClass,
+        /// 償却方法。
+        method: assets::DepreciationMethod,
+    },
+    /// 取得価額の扱い（少額資産・特例など）が要件を満たさない。
+    #[error("取得価額の扱いが不正です: {reason}")]
+    PolicyNotAllowed {
+        /// 対象の扱い。
+        policy: assets::ExpensePolicy,
+        /// 理由。
+        reason: &'static str,
+    },
+    /// 少額減価償却資産の特例の取得価額上限を超える。
+    #[error("少額減価償却資産の特例の取得価額上限を超えています: {cost:?} >= {threshold:?}")]
+    SmallSpecialThresholdExceeded {
+        /// 取得価額。
+        cost: Yen,
+        /// 取得日から決まる上限（未満）。
+        threshold: Yen,
+    },
+    /// 同一年の少額減価償却資産の特例の合計が上限を超える。
+    #[error("少額減価償却資産の特例の年上限を超えています: {service_year} 年 {total:?}")]
+    SmallSpecialLimitExceeded {
+        /// 業務供用年。
+        service_year: i32,
+        /// 合計取得価額。
+        total: Yen,
+    },
+    /// 固定資産の勘定科目の区分が期待と異なる。
+    #[error("勘定科目 {account_code} の区分が期待と異なります: 期待 {expected:?}")]
+    AccountCategoryMismatch {
+        /// 科目コード。
+        account_code: String,
+        /// 期待した区分。
+        expected: AccountCategory,
     },
 }

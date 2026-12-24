@@ -86,4 +86,21 @@ pub enum StoreError {
     /// 同じ `content_hash` の仕訳が既に存在する。
     #[error("同じ content_hash の仕訳が既に存在します: {0}")]
     DuplicateContentHash(String),
+    /// 固定資産が見つからない。
+    #[error("固定資産が見つかりません: {0}")]
+    AssetNotFound(i64),
+    /// 固定資産に記帳済み償却費があり、変更できない。
+    #[error("固定資産に記帳済みの償却費があります: {0}")]
+    AssetPosted(i64),
+    /// 固定資産に償却エントリがあり、削除できない。
+    #[error("固定資産は使用中です: {0}")]
+    AssetInUse(i64),
+    /// 記帳済み償却費と再計算結果が競合する。
+    #[error("減価償却費が競合しています: asset_id={asset_id}, fiscal_year={fiscal_year}")]
+    DepreciationConflict {
+        /// 資産 ID。
+        asset_id: i64,
+        /// 対象年度。
+        fiscal_year: i32,
+    },
 }

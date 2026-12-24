@@ -27,7 +27,7 @@ mod date;
 mod error;
 mod exchange_rate;
 mod fx;
-mod ledger;
+pub mod ledger;
 mod money;
 mod rounding;
 mod source;

@@ -45,6 +45,28 @@ pub enum VerifyCode {
     TrialBalanceUnbalanced,
     /// 年度の貸借対照表の資産と負債・純資産・当期純利益が一致しない。
     BalanceSheetUnbalanced,
+    /// 固定資産の名称・取得価額・耐用年数・日付・区分・少額要件が不正。
+    AssetInvalidField,
+    /// 固定資産の勘定科目が存在しない。
+    AssetUnknownAccount,
+    /// 固定資産の勘定科目の区分が期待と異なる。
+    AssetAccountCategory,
+    /// 資産区分・取得日に対して償却方法が選べない。
+    AssetMethodNotAllowed,
+    /// 少額資産・少額特例の要件を満たさない。
+    AssetPolicyNotAllowed,
+    /// 同一業務供用年の少額特例の合計が 3,000,000 円を超える。
+    AssetSmallSpecialLimitExceeded,
+    /// 記帳済みの償却費が再計算と一致しない。
+    DepreciationMismatch,
+    /// 記帳済みの償却費に仕訳が紐づいていない。
+    DepreciationJournalMissing,
+    /// 償却エントリの年度が会計年度に存在しない。
+    DepreciationUnknownFiscalYear,
+    /// 累計償却費が上限を超えている。
+    DepreciationOverDepreciated,
+    /// 資産の無い償却エントリがある。
+    DepreciationOrphan,
     /// 監査ログの内容が `action` と整合しない。
     AuditInvalid,
     /// 監査ログの追記専用トリガーが存在しない。
@@ -76,6 +98,17 @@ impl VerifyCode {
             Self::OpeningUnbalanced => "opening_unbalanced",
             Self::TrialBalanceUnbalanced => "trial_balance_unbalanced",
             Self::BalanceSheetUnbalanced => "balance_sheet_unbalanced",
+            Self::AssetInvalidField => "asset_invalid_field",
+            Self::AssetUnknownAccount => "asset_unknown_account",
+            Self::AssetAccountCategory => "asset_account_category",
+            Self::AssetMethodNotAllowed => "asset_method_not_allowed",
+            Self::AssetPolicyNotAllowed => "asset_policy_not_allowed",
+            Self::AssetSmallSpecialLimitExceeded => "asset_small_special_limit_exceeded",
+            Self::DepreciationMismatch => "depreciation_mismatch",
+            Self::DepreciationJournalMissing => "depreciation_journal_missing",
+            Self::DepreciationUnknownFiscalYear => "depreciation_unknown_fiscal_year",
+            Self::DepreciationOverDepreciated => "depreciation_over_depreciated",
+            Self::DepreciationOrphan => "depreciation_orphan",
             Self::AuditInvalid => "audit_invalid",
             Self::AuditTriggerMissing => "audit_trigger_missing",
             Self::IntegrityCheck => "integrity_check",

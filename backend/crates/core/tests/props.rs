@@ -1,5 +1,8 @@
 //! Property tests for `choai-core`.
 
+use choai_core::ledger::assets::{
+    AssetClass, DepreciationMethod, ExpensePolicy, FixedAsset, depreciation_schedule,
+};
 use choai_core::{
     Account, AccountCategory, Currency, ExchangeRate, FiscalYear, FiscalYearStatus, FxAmount,
     IsoDate, Journal, JournalLine, KernelError, NewJournal, Side, TaxCategory, TaxYear, Yen,
@@ -182,4 +185,49 @@ proptest! {
         let issues = verify_records(&accounts, &fiscal_years, &[], &[journal]);
         prop_assert!(issues.is_empty(), "{issues:?}");
     }
+    #[test]
+    fn depreciation_schedule_reaches_one_yen_monotonically(
+        cost in 2_i64..=1_000_000_000_i64,
+        useful_life in 2_u16..=50,
+        method in prop::sample::select(vec![
+            DepreciationMethod::StraightLine,
+            DepreciationMethod::DecliningBalance,
+        ]),
+        month in 1_u8..=12,
+    ) {
+        let service_date = IsoDate::new(&format!("2025-{month:02}-15")).unwrap();
+        let asset = FixedAsset {
+            id: 1,
+            name: "property".to_owned(),
+            class: AssetClass::ToolsFixtures,
+            acquisition_date: service_date.clone(),
+            service_start_date: service_date,
+            acquisition_cost: Yen::new(cost),
+            useful_life_years: Some(useful_life),
+            method: Some(method),
+            policy: ExpensePolicy::Depreciable,
+            is_short_life: false,
+            is_for_leasing: false,
+            asset_account_code: "1001".to_owned(),
+            accumulated_depreciation_account_code: Some("1002".to_owned()),
+            depreciation_expense_account_code: "5001".to_owned(),
+        };
+        let schedule = depreciation_schedule(&asset, TaxYear::new(2075).unwrap()).unwrap();
+        prop_assert!(!schedule.is_empty());
+        let mut opening = Yen::new(cost);
+        for entry in &schedule {
+            prop_assert_eq!(entry.opening_book_value, opening);
+            prop_assert!(entry.depreciation.as_i64() > 0);
+            prop_assert_eq!(
+                entry.opening_book_value.checked_sub(entry.depreciation).unwrap(),
+                entry.closing_book_value
+            );
+            prop_assert!(entry.closing_book_value.as_i64() >= 1);
+            prop_assert!(entry.closing_book_value < entry.opening_book_value);
+            prop_assert!((1..=12).contains(&entry.months_used));
+            opening = entry.closing_book_value;
+        }
+        prop_assert_eq!(schedule.last().unwrap().closing_book_value, Yen::new(1));
+    }
+
 }

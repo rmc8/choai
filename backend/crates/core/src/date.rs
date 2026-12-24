@@ -56,6 +56,13 @@ impl IsoDate {
         }
         year
     }
+
+    /// 月（`1..=12`）を返す。`IsoDate` の不変条件により必ず成功する。
+    #[must_use]
+    pub fn month(&self) -> u8 {
+        let bytes = self.0.as_bytes();
+        (bytes[5] - b'0') * 10 + (bytes[6] - b'0')
+    }
 }
 
 impl fmt::Display for IsoDate {
@@ -134,6 +141,13 @@ mod tests {
         let earlier = IsoDate::new("2026-12-24").unwrap();
         let later = IsoDate::new("2026-12-25").unwrap();
         assert!(earlier < later);
+    }
+
+    #[test]
+    fn month_returns_calendar_month() {
+        assert_eq!(IsoDate::new("2025-01-01").unwrap().month(), 1);
+        assert_eq!(IsoDate::new("2024-02-29").unwrap().month(), 2);
+        assert_eq!(IsoDate::new("2025-12-31").unwrap().month(), 12);
     }
 
     #[test]

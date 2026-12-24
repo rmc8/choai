@@ -4,6 +4,8 @@
 
 use std::process::{Command, Output};
 
+use choai_core::ledger::assets::{AssetClass, DepreciationMethod, ExpensePolicy, NewFixedAsset};
+use choai_core::{Account, AccountCategory, IsoDate, TaxYear, Yen};
 use choai_store::Db;
 use tempfile::TempDir;
 
@@ -105,5 +107,53 @@ fn help_exits_zero() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(output.status.code(), Some(0));
     let stdout = String::from_utf8(output.stdout)?;
     assert!(stdout.contains("choai verify"), "{stdout}");
+    Ok(())
+}
+
+#[test]
+fn verify_detects_missing_depreciation_journal() -> Result<(), Box<dyn std::error::Error>> {
+    let (_dir, path) = temp_db()?;
+    let db = Db::open(&path)?;
+    let year = TaxYear::new(2025)?;
+    db.create_fiscal_year(year)?;
+    for account in [
+        Account::new("1001", "工具器具備品", AccountCategory::Asset)?,
+        Account::new("1002", "減価償却累計額", AccountCategory::Asset)?,
+        Account::new("5001", "減価償却費", AccountCategory::Expense)?,
+    ] {
+        db.insert_account(&account)?;
+    }
+    let date = IsoDate::new("2025-01-01")?;
+    let asset = db.create_fixed_asset(&NewFixedAsset {
+        name: "パソコン".to_owned(),
+        class: AssetClass::ToolsFixtures,
+        acquisition_date: date.clone(),
+        service_start_date: date,
+        acquisition_cost: Yen::new(400_000),
+        useful_life_years: Some(4),
+        method: Some(DepreciationMethod::StraightLine),
+        policy: ExpensePolicy::Depreciable,
+        is_short_life: false,
+        is_for_leasing: false,
+        asset_account_code: "1001".to_owned(),
+        accumulated_depreciation_account_code: Some("1002".to_owned()),
+        depreciation_expense_account_code: "5001".to_owned(),
+    })?;
+    let summary = db.post_depreciation(year)?;
+    assert_eq!(summary.posted.len(), 1);
+    db.delete_journal(summary.posted[0].journal_id, None)?;
+    assert_eq!(asset.id, 1);
+    drop(db);
+
+    let output = run(&["verify", "--db", path.to_str().unwrap(), "--json"])?;
+    assert_eq!(output.status.code(), Some(1));
+    let value: serde_json::Value = serde_json::from_slice(&output.stdout)?;
+    let issues = value["issues"].as_array().expect("issues array");
+    assert!(
+        issues
+            .iter()
+            .any(|issue| issue["code"] == "depreciation_journal_missing"),
+        "{value}"
+    );
     Ok(())
 }

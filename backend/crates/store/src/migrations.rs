@@ -8,6 +8,7 @@ const MIGRATIONS: &[M<'static>] = &[
     M::up(include_str!("../migrations/0001_journal_audit_log.sql")),
     M::up(include_str!("../migrations/0002_fx_rates.sql")),
     M::up(include_str!("../migrations/0003_ledger.sql")),
+    M::up(include_str!("../migrations/0004_assets.sql")),
 ];
 
 fn migrations() -> Migrations<'static> {
