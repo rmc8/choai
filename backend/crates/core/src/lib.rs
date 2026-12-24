@@ -23,16 +23,23 @@
 #![deny(clippy::float_arithmetic)]
 
 mod currency;
+mod date;
 mod error;
 mod exchange_rate;
+mod fx;
 mod money;
 mod rounding;
 mod source;
 mod tax_year;
 
 pub use currency::{Currency, FxAmount};
+pub use date::IsoDate;
 pub use error::KernelError;
 pub use exchange_rate::ExchangeRate;
+pub use fx::{
+    FxError, FxRate, FxRounding, NewFxRate, RateCsvRow, RateKind, RateOrigin, RateRequest,
+    RateSelection, convert_to_jpy, parse_rates_csv, select_rate, ttm_from_tts_ttb,
+};
 pub use money::Yen;
 pub use rounding::{ceil_to, floor_to, mul_div_ceil, mul_div_floor};
 pub use source::SourceRef;

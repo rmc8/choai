@@ -7,6 +7,7 @@ use crate::audit::{self, AuditLogRow, NewAuditEntry};
 use crate::backup;
 use crate::error::StoreError;
 use crate::export;
+use crate::fx::{ImportMeta, ImportSummary};
 use crate::migrations;
 
 #[derive(Clone, Copy)]
@@ -153,5 +154,19 @@ impl Db {
     /// テーブルが存在しない・不正、クエリに失敗、`REAL` / BLOB が混入した場合。
     pub fn export_table_csv(&self, table: &str) -> Result<String, StoreError> {
         self.with_conn(|conn| export::export_table_csv(conn, table))
+    }
+
+    /// 正規化 `CSV` を為替レートとして取り込む（全行成功か全ロールバック）。
+    ///
+    /// # Errors
+    ///
+    /// `CSV` の解析・検証エラー、既存レートとの衝突、または `SQLite` のエラー。
+    pub fn import_fx_rates_csv(
+        &self,
+        csv: &str,
+        meta: &ImportMeta,
+    ) -> Result<ImportSummary, StoreError> {
+        let mut guard = self.lock();
+        crate::fx::import_rates_csv(&mut guard, csv, meta)
     }
 }

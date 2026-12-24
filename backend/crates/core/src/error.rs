@@ -7,6 +7,9 @@ pub enum KernelError {
     /// 計算結果が `i64` の範囲を超えた。
     #[error("金額の計算が i64 の範囲を超えました")]
     Overflow,
+    /// ISO 8601 の日付（`YYYY-MM-DD`）として形式または暦が不正。
+    #[error("日付が不正です: {0}")]
+    InvalidDate(String),
     /// 端数処理の単位が正の整数でない。
     #[error("単位は正の整数でなければなりません: {0}")]
     InvalidUnit(i64),

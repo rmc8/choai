@@ -47,11 +47,11 @@ fn open_sets_pragmas_and_migrates() -> Result<(), Box<dyn std::error::Error>> {
         assert_eq!(mode, "wal");
         Ok(())
     })?;
-    assert_eq!(db.schema_version()?, 1);
+    assert_eq!(db.schema_version()?, 2);
     drop(db);
 
     let reopened = Db::open(&path)?;
-    assert_eq!(reopened.schema_version()?, 1);
+    assert_eq!(reopened.schema_version()?, 2);
     Ok(())
 }
 
@@ -65,7 +65,7 @@ fn in_memory_sets_pragmas_and_migrates() -> Result<(), Box<dyn std::error::Error
         assert_eq!(timeout, 5000);
         Ok(())
     })?;
-    assert_eq!(db.schema_version()?, 1);
+    assert_eq!(db.schema_version()?, 2);
     Ok(())
 }
 
@@ -74,7 +74,7 @@ fn empty_file_is_migrated() -> Result<(), Box<dyn std::error::Error>> {
     let (_dir, path) = temp_db()?;
     fs::File::create(&path)?;
     let db = Db::open(&path)?;
-    assert_eq!(db.schema_version()?, 1);
+    assert_eq!(db.schema_version()?, 2);
     Ok(())
 }
 
@@ -184,7 +184,7 @@ fn backup_and_restore_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
 
     let backup_path = dir.path().join("backup.db");
     db.backup_to(&backup_path)?;
-    assert_eq!(check_backup(&backup_path)?, 1);
+    assert_eq!(check_backup(&backup_path)?, 2);
 
     let backed_up = Db::open(&backup_path)?;
     assert_eq!(backed_up.journal_audit(10)?.len(), 1);
@@ -285,7 +285,7 @@ fn export_json_preserves_column_and_table_order() -> Result<(), Box<dyn std::err
 
     let raw = db.export_json()?;
     let value: serde_json::Value = serde_json::from_str(&raw)?;
-    assert_eq!(value["schema_version"], json!(1));
+    assert_eq!(value["schema_version"], json!(2));
     let tables = value["tables"].as_object().expect("tables object");
     assert!(tables.contains_key("journal_audit_log"));
     assert!(tables.contains_key("zeta"));

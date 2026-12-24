@@ -25,6 +25,25 @@ impl Currency {
             Self::Usd => 2,
         }
     }
+
+    /// ISO 4217 の通貨コード（`"JPY"` / `"USD"`）。
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Jpy => "JPY",
+            Self::Usd => "USD",
+        }
+    }
+
+    /// 通貨コードから通貨を引く。未知のコードは `None`。
+    #[must_use]
+    pub fn parse_code(code: &str) -> Option<Self> {
+        match code {
+            "JPY" => Some(Self::Jpy),
+            "USD" => Some(Self::Usd),
+            _ => None,
+        }
+    }
 }
 
 impl fmt::Display for Currency {

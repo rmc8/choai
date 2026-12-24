@@ -12,6 +12,7 @@ mod backup;
 mod db;
 mod error;
 mod export;
+pub mod fx;
 mod migrations;
 
 pub use audit::{AuditAction, AuditLogRow, NewAuditEntry, append_journal_audit};
@@ -20,3 +21,4 @@ pub use backup::{
 };
 pub use db::Db;
 pub use error::StoreError;
+pub use fx::{ImportMeta, ImportSummary, InsertOutcome};

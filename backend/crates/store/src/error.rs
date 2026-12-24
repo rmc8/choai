@@ -46,4 +46,17 @@ pub enum StoreError {
     /// 保存データの内容が不正（`JSON` 変換・UTF-8 等）。
     #[error("invalid data: {0}")]
     InvalidData(String),
+    /// `fx` の検証・検索エラー。
+    #[error(transparent)]
+    Fx(#[from] choai_core::FxError),
+    /// 同じキーの為替レートが異なる内容で既に存在する。
+    #[error("為替レートが競合しています: {rate_date} ({kind}, {source_id})")]
+    RateConflict {
+        /// レート適用日（`YYYY-MM-DD`）。
+        rate_date: String,
+        /// レート種別。
+        kind: String,
+        /// 出所。
+        source_id: String,
+    },
 }

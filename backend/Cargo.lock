@@ -110,6 +110,7 @@ dependencies = [
 name = "choai-store"
 version = "0.1.0"
 dependencies = [
+ "choai-core",
  "rusqlite",
  "rusqlite_migration",
  "serde",

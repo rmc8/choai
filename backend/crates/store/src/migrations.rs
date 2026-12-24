@@ -4,9 +4,10 @@ use rusqlite_migration::{M, Migrations};
 use crate::error::StoreError;
 
 /// 埋め込みマイグレーション一式。forward-only（down を持たない）。
-const MIGRATIONS: &[M<'static>] = &[M::up(include_str!(
-    "../migrations/0001_journal_audit_log.sql"
-))];
+const MIGRATIONS: &[M<'static>] = &[
+    M::up(include_str!("../migrations/0001_journal_audit_log.sql")),
+    M::up(include_str!("../migrations/0002_fx_rates.sql")),
+];
 
 fn migrations() -> Migrations<'static> {
     Migrations::new(MIGRATIONS.to_vec())
