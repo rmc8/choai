@@ -31,6 +31,7 @@ pub mod ledger;
 mod money;
 mod rounding;
 mod source;
+pub mod tax;
 mod tax_year;
 
 pub use currency::{Currency, FxAmount};

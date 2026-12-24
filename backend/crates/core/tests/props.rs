@@ -3,6 +3,10 @@
 use choai_core::ledger::assets::{
     AssetClass, DepreciationMethod, ExpensePolicy, FixedAsset, depreciation_schedule,
 };
+use choai_core::tax::{
+    BlueDeduction, IncomeTaxInput, LifeInsurancePaid, MedicalExpenseInput, MedicalMethod, TaxRules,
+    calculate_income_tax,
+};
 use choai_core::{
     Account, AccountCategory, Currency, ExchangeRate, FiscalYear, FiscalYearStatus, FxAmount,
     IsoDate, Journal, JournalLine, KernelError, NewJournal, Side, TaxCategory, TaxYear, Yen,
@@ -228,6 +232,137 @@ proptest! {
             opening = entry.closing_book_value;
         }
         prop_assert_eq!(schedule.last().unwrap().closing_book_value, Yen::new(1));
+    }
+
+    #[test]
+    fn income_tax_result_is_rounded_and_non_negative(
+        year in prop::sample::select(vec![2025_i32, 2026]),
+        salary_revenue in 0_i64..=50_000_000,
+        income_adjustment_eligible in any::<bool>(),
+        business_revenue in 0_i64..=50_000_000,
+        business_expenses in 0_i64..=50_000_000,
+        blue_deduction in prop::sample::select(vec![
+            BlueDeduction::None,
+            BlueDeduction::TenMan,
+            BlueDeduction::FiftyFiveMan,
+            BlueDeduction::SixtyFiveMan,
+        ]),
+        misc_income in 0_i64..=20_000_000,
+        social_insurance in 0_i64..=5_000_000,
+        small_business_mutual_aid in 0_i64..=2_000_000,
+        life_general_new in 0_i64..=200_000,
+        life_general_old in 0_i64..=200_000,
+        life_medical_care in 0_i64..=200_000,
+        life_pension_new in 0_i64..=200_000,
+        life_pension_old in 0_i64..=200_000,
+        dependent_under_23 in any::<bool>(),
+        earthquake_insurance in 0_i64..=100_000,
+        old_long_term_insurance in 0_i64..=100_000,
+        medical_expenses in 0_i64..=5_000_000,
+        reimbursed in 0_i64..=5_000_000,
+        self_medication_expenses in 0_i64..=500_000,
+        self_medication_eligible in any::<bool>(),
+        method in prop::sample::select(vec![
+            MedicalMethod::Auto,
+            MedicalMethod::Normal,
+            MedicalMethod::SelfMedication,
+        ]),
+        donations in 0_i64..=5_000_000,
+        other_deductions in 0_i64..=10_000_000,
+        withholding_tax in 0_i64..=20_000_000,
+    ) {
+        let input = IncomeTaxInput {
+            tax_year: TaxYear::new(year).unwrap(),
+            salary_revenue: Yen::new(salary_revenue),
+            income_adjustment_eligible,
+            business_revenue: Yen::new(business_revenue),
+            business_expenses: Yen::new(business_expenses),
+            blue_deduction,
+            misc_income: Yen::new(misc_income),
+            social_insurance: Yen::new(social_insurance),
+            small_business_mutual_aid: Yen::new(small_business_mutual_aid),
+            life_insurance: LifeInsurancePaid {
+                general_new: Yen::new(life_general_new),
+                general_old: Yen::new(life_general_old),
+                medical_care: Yen::new(life_medical_care),
+                pension_new: Yen::new(life_pension_new),
+                pension_old: Yen::new(life_pension_old),
+            },
+            dependent_under_23,
+            earthquake_insurance: Yen::new(earthquake_insurance),
+            old_long_term_insurance: Yen::new(old_long_term_insurance),
+            medical: MedicalExpenseInput {
+                expenses: Yen::new(medical_expenses),
+                reimbursed: Yen::new(reimbursed),
+                self_medication_expenses: Yen::new(self_medication_expenses),
+                self_medication_eligible,
+                method,
+            },
+            donations: Yen::new(donations),
+            other_deductions: Yen::new(other_deductions),
+            withholding_tax: Yen::new(withholding_tax),
+        };
+        let result = calculate_income_tax(&input).unwrap();
+        prop_assert_eq!(result.taxable_income.as_i64() % 1_000, 0);
+        prop_assert_eq!(result.total_tax.as_i64() % 100, 0);
+        prop_assert!(result.base_income_tax.as_i64() >= 0);
+        prop_assert!(result.reconstruction_tax.as_i64() >= 0);
+        prop_assert!(result.taxable_income.as_i64() >= 0);
+        if result.filing_tax.as_i64() > 0 {
+            prop_assert_eq!(result.filing_tax.as_i64() % 100, 0);
+        }
+        prop_assert!(!result.sources.is_empty());
+        prop_assert!(!result.assumptions.is_empty());
+        prop_assert!(!result.disclaimer.is_empty());
+    }
+
+    #[test]
+    fn increasing_other_deductions_does_not_increase_taxable_income(
+        year in prop::sample::select(vec![2025_i32, 2026]),
+        misc_income in 0_i64..=20_000_000,
+        other_deductions in 0_i64..=10_000_000,
+        extra in 0_i64..=1_000_000,
+    ) {
+        let mut base = IncomeTaxInput {
+            tax_year: TaxYear::new(year).unwrap(),
+            salary_revenue: Yen::ZERO,
+            income_adjustment_eligible: false,
+            business_revenue: Yen::ZERO,
+            business_expenses: Yen::ZERO,
+            blue_deduction: BlueDeduction::None,
+            misc_income: Yen::new(misc_income),
+            social_insurance: Yen::ZERO,
+            small_business_mutual_aid: Yen::ZERO,
+            life_insurance: LifeInsurancePaid {
+                general_new: Yen::ZERO,
+                general_old: Yen::ZERO,
+                medical_care: Yen::ZERO,
+                pension_new: Yen::ZERO,
+                pension_old: Yen::ZERO,
+            },
+            dependent_under_23: false,
+            earthquake_insurance: Yen::ZERO,
+            old_long_term_insurance: Yen::ZERO,
+            medical: MedicalExpenseInput::zero(),
+            donations: Yen::ZERO,
+            other_deductions: Yen::new(other_deductions),
+            withholding_tax: Yen::ZERO,
+        };
+        let smaller = calculate_income_tax(&base).unwrap();
+        base.other_deductions = Yen::new(other_deductions + extra);
+        let larger = calculate_income_tax(&base).unwrap();
+        prop_assert!(larger.taxable_income <= smaller.taxable_income);
+    }
+
+    #[test]
+    fn basic_deduction_is_non_increasing_in_income(
+        year in prop::sample::select(vec![2025_i32, 2026]),
+        income in 0_i64..=60_000_000,
+    ) {
+        let rules = TaxRules::for_year(TaxYear::new(year).unwrap()).unwrap();
+        let lower = rules.basic_deduction(Yen::new(income));
+        let higher = rules.basic_deduction(Yen::new(income + 1_000_000));
+        prop_assert!(higher <= lower);
     }
 
 }

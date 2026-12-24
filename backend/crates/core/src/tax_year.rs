@@ -15,8 +15,8 @@ impl TaxYear {
     /// # Errors
     ///
     /// 範囲外のとき [`KernelError::InvalidTaxYear`] を返す。
-    pub fn new(year: i32) -> Result<Self, KernelError> {
-        if (1..=9999).contains(&year) {
+    pub const fn new(year: i32) -> Result<Self, KernelError> {
+        if year >= 1 && year <= 9999 {
             Ok(Self(year))
         } else {
             Err(KernelError::InvalidTaxYear(year))
@@ -27,6 +27,11 @@ impl TaxYear {
     #[must_use]
     pub const fn year(self) -> i32 {
         self.0
+    }
+
+    /// 定数定義用の構築。範囲 1..=9999 は呼び出し側が保証する。
+    pub(crate) const fn new_const(year: i32) -> Self {
+        Self(year)
     }
 }
 
