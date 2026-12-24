@@ -1,0 +1,9 @@
+# BeautifulRust clippy configuration (lints/clippy.toml, https://github.com/morganlinton/BeautifulRust).
+# Placed next to the workspace Cargo.toml.
+
+# Flag any function with a bool parameter, not just functions with four or more.
+max-fn-params-bools = 0
+
+# Allow unwrap and printing in tests, where a panic is the assertion.
+allow-unwrap-in-tests = true
+allow-print-in-tests = true
