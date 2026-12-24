@@ -13,6 +13,7 @@ mod db;
 mod error;
 mod export;
 pub mod fx;
+pub mod ledger;
 mod migrations;
 
 pub use audit::{AuditAction, AuditLogRow, NewAuditEntry, append_journal_audit};

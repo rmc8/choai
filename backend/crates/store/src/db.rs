@@ -3,6 +3,11 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use rusqlite::{Connection, Transaction};
 
+use choai_core::{
+    Account, BalanceSheet, FiscalYear, FiscalYearStatus, GeneralLedger, Journal, JournalBook,
+    NewJournal, OpeningBalance, ProfitAndLoss, TaxYear, TrialBalance, VerificationReport,
+};
+
 use crate::audit::{self, AuditLogRow, NewAuditEntry};
 use crate::backup;
 use crate::error::StoreError;
@@ -168,5 +173,224 @@ impl Db {
     ) -> Result<ImportSummary, StoreError> {
         let mut guard = self.lock();
         crate::fx::import_rates_csv(&mut guard, csv, meta)
+    }
+
+    /// 会計年度を作る（状態は `open`）。
+    ///
+    /// # Errors
+    ///
+    /// 既に存在する場合は [`StoreError::FiscalYearAlreadyExists`]。
+    pub fn create_fiscal_year(&self, year: TaxYear) -> Result<FiscalYear, StoreError> {
+        self.with_conn(|conn| crate::ledger::create_fiscal_year(conn, year))
+    }
+
+    /// 会計年度を取得する。
+    ///
+    /// # Errors
+    ///
+    /// クエリまたは保存値の変換に失敗した場合。
+    pub fn get_fiscal_year(&self, year: TaxYear) -> Result<Option<FiscalYear>, StoreError> {
+        self.with_conn(|conn| crate::ledger::get_fiscal_year(conn, year))
+    }
+
+    /// 会計年度の一覧を年昇順で返す。
+    ///
+    /// # Errors
+    ///
+    /// クエリまたは保存値の変換に失敗した場合。
+    pub fn list_fiscal_years(&self) -> Result<Vec<FiscalYear>, StoreError> {
+        self.with_conn(crate::ledger::list_fiscal_years)
+    }
+
+    /// 会計年度の状態を変更する。
+    ///
+    /// # Errors
+    ///
+    /// 会計年度が存在しない場合は [`StoreError::FiscalYearNotFound`]。
+    pub fn set_fiscal_year_status(
+        &self,
+        year: TaxYear,
+        status: FiscalYearStatus,
+    ) -> Result<FiscalYear, StoreError> {
+        self.with_conn(|conn| crate::ledger::set_fiscal_year_status(conn, year, status))
+    }
+
+    /// 勘定科目を登録する。
+    ///
+    /// # Errors
+    ///
+    /// 検証失敗は [`StoreError::Ledger`]、既存コードは [`StoreError::AccountAlreadyExists`]。
+    pub fn insert_account(&self, account: &Account) -> Result<(), StoreError> {
+        self.with_conn(|conn| crate::ledger::insert_account(conn, account))
+    }
+
+    /// 勘定科目名を変更する。
+    ///
+    /// # Errors
+    ///
+    /// 存在しない場合は [`StoreError::AccountNotFound`]、検証失敗は [`StoreError::Ledger`]。
+    pub fn update_account_name(&self, code: &str, name: &str) -> Result<Account, StoreError> {
+        self.with_conn(|conn| crate::ledger::update_account_name(conn, code, name))
+    }
+
+    /// 勘定科目を削除する。
+    ///
+    /// # Errors
+    ///
+    /// 存在しない場合は [`StoreError::AccountNotFound`]、参照中は [`StoreError::AccountInUse`]。
+    pub fn delete_account(&self, code: &str) -> Result<(), StoreError> {
+        self.with_conn(|conn| crate::ledger::delete_account(conn, code))
+    }
+
+    /// 勘定科目を取得する。
+    ///
+    /// # Errors
+    ///
+    /// クエリまたは保存値の変換に失敗した場合。
+    pub fn get_account(&self, code: &str) -> Result<Option<Account>, StoreError> {
+        self.with_conn(|conn| crate::ledger::get_account(conn, code))
+    }
+
+    /// 勘定科目の一覧をコード昇順で返す。
+    ///
+    /// # Errors
+    ///
+    /// クエリまたは保存値の変換に失敗した場合。
+    pub fn list_accounts(&self) -> Result<Vec<Account>, StoreError> {
+        self.with_conn(crate::ledger::list_accounts)
+    }
+
+    /// 指定年度の期首残高を一括置換する。
+    ///
+    /// # Errors
+    ///
+    /// 会計年度が無い・閉じている、検証失敗、科目が無い場合。
+    pub fn set_opening_balances(
+        &self,
+        year: TaxYear,
+        balances: &[OpeningBalance],
+    ) -> Result<(), StoreError> {
+        let mut guard = self.lock();
+        crate::ledger::set_opening_balances(&mut guard, year, balances)
+    }
+
+    /// 指定年度の期首残高を科目コード昇順で返す。
+    ///
+    /// # Errors
+    ///
+    /// 会計年度が存在しない場合は [`StoreError::FiscalYearNotFound`]。
+    pub fn list_opening_balances(&self, year: TaxYear) -> Result<Vec<OpeningBalance>, StoreError> {
+        self.with_conn(|conn| crate::ledger::list_opening_balances(conn, year))
+    }
+
+    /// 仕訳を作成する。
+    ///
+    /// # Errors
+    ///
+    /// 会計年度が無い・閉じている、検証失敗、`content_hash` の重複、`SQLite` エラー。
+    pub fn create_journal(&self, input: &NewJournal) -> Result<Journal, StoreError> {
+        let mut guard = self.lock();
+        crate::ledger::create_journal(&mut guard, input)
+    }
+
+    /// 仕訳を更新し、監査ログを同一トランザクションで追記する。
+    ///
+    /// # Errors
+    ///
+    /// 仕訳が無い、会計年度が閉じている、検証失敗、`content_hash` の重複、`SQLite` エラー。
+    pub fn update_journal(
+        &self,
+        id: i64,
+        input: &NewJournal,
+        reason: Option<&str>,
+    ) -> Result<Journal, StoreError> {
+        let mut guard = self.lock();
+        crate::ledger::update_journal(&mut guard, id, input, reason)
+    }
+
+    /// 仕訳を削除し、監査ログを同一トランザクションで追記する。
+    ///
+    /// # Errors
+    ///
+    /// 仕訳が無い、会計年度が閉じている、`SQLite` エラー。
+    pub fn delete_journal(&self, id: i64, reason: Option<&str>) -> Result<(), StoreError> {
+        let mut guard = self.lock();
+        crate::ledger::delete_journal(&mut guard, id, reason)
+    }
+
+    /// 仕訳を取得する。
+    ///
+    /// # Errors
+    ///
+    /// クエリまたは保存値の変換に失敗した場合。
+    pub fn get_journal(&self, id: i64) -> Result<Option<Journal>, StoreError> {
+        self.with_conn(|conn| crate::ledger::get_journal(conn, id))
+    }
+
+    /// 指定年度の仕訳を日付昇順・ID 昇順で返す。
+    ///
+    /// # Errors
+    ///
+    /// 会計年度が無い、または保存値が不正な場合。
+    pub fn list_journals(&self, year: TaxYear) -> Result<Vec<Journal>, StoreError> {
+        self.with_conn(|conn| crate::ledger::list_journals(conn, year))
+    }
+
+    /// 仕訳帳を返す。
+    ///
+    /// # Errors
+    ///
+    /// 会計年度が無い、または保存値が不正な場合。
+    pub fn journal_book(&self, year: TaxYear) -> Result<JournalBook, StoreError> {
+        self.with_conn(|conn| crate::ledger::journal_book(conn, year))
+    }
+
+    /// 総勘定元帳（1 科目）を返す。
+    ///
+    /// # Errors
+    ///
+    /// 会計年度が無い、科目が無い、または保存値が不正な場合。
+    pub fn general_ledger(
+        &self,
+        year: TaxYear,
+        account_code: &str,
+    ) -> Result<GeneralLedger, StoreError> {
+        self.with_conn(|conn| crate::ledger::general_ledger(conn, year, account_code))
+    }
+
+    /// 残高試算表を返す。
+    ///
+    /// # Errors
+    ///
+    /// 会計年度が無い、または保存値が不正な場合。
+    pub fn trial_balance(&self, year: TaxYear) -> Result<TrialBalance, StoreError> {
+        self.with_conn(|conn| crate::ledger::trial_balance(conn, year))
+    }
+
+    /// 損益計算書を返す。
+    ///
+    /// # Errors
+    ///
+    /// 会計年度が無い、または保存値が不正な場合。
+    pub fn profit_and_loss(&self, year: TaxYear) -> Result<ProfitAndLoss, StoreError> {
+        self.with_conn(|conn| crate::ledger::profit_and_loss(conn, year))
+    }
+
+    /// 貸借対照表を返す。
+    ///
+    /// # Errors
+    ///
+    /// 会計年度が無い、または保存値が不正な場合。
+    pub fn balance_sheet(&self, year: TaxYear) -> Result<BalanceSheet, StoreError> {
+        self.with_conn(|conn| crate::ledger::balance_sheet(conn, year))
+    }
+
+    /// 帳簿全体を検査して結果を返す。
+    ///
+    /// # Errors
+    ///
+    /// 読み取り・`PRAGMA` 実行・保存値の変換に失敗した場合。
+    pub fn verify_ledger(&self) -> Result<VerificationReport, StoreError> {
+        self.with_conn(crate::ledger::verify_ledger)
     }
 }

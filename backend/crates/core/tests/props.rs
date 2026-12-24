@@ -1,8 +1,10 @@
 //! Property tests for `choai-core`.
 
 use choai_core::{
-    Currency, ExchangeRate, FxAmount, KernelError, TaxYear, Yen, ceil_to, floor_to, mul_div_ceil,
-    mul_div_floor,
+    Account, AccountCategory, Currency, ExchangeRate, FiscalYear, FiscalYearStatus, FxAmount,
+    IsoDate, Journal, JournalLine, KernelError, NewJournal, Side, TaxCategory, TaxYear, Yen,
+    balance_sheet, ceil_to, compute_content_hash, floor_to, mul_div_ceil, mul_div_floor,
+    trial_balance, verify_records,
 };
 use proptest::prelude::*;
 
@@ -126,5 +128,58 @@ proptest! {
         let ceil = rate.convert_ceil(amount).unwrap();
         prop_assert!(floor.minor_units() <= ceil.minor_units());
         prop_assert!(ceil.minor_units() - floor.minor_units() <= 1);
+    }
+
+    #[test]
+    fn balanced_ledger_satisfies_reports_and_verify(
+        amount in 1_i64..=1_000_000_000_i64,
+        day in 1_u32..=28,
+    ) {
+        let date = IsoDate::new(&format!("2025-03-{day:02}")).unwrap();
+        let lines = vec![
+            JournalLine {
+                side: Side::Debit,
+                account_code: "1001".to_owned(),
+                amount: Yen::new(amount),
+                tax_category: TaxCategory::OutOfScope,
+            },
+            JournalLine {
+                side: Side::Credit,
+                account_code: "4001".to_owned(),
+                amount: Yen::new(amount),
+                tax_category: TaxCategory::TaxableSale10,
+            },
+        ];
+        let new = NewJournal {
+            date: date.clone(),
+            description: "売上".to_owned(),
+            counterparty: None,
+            source: "test".to_owned(),
+            lines: lines.clone(),
+        };
+        let journal = Journal {
+            id: 1,
+            fiscal_year: TaxYear::new(2025).unwrap(),
+            date,
+            description: "売上".to_owned(),
+            counterparty: None,
+            source: "test".to_owned(),
+            content_hash: compute_content_hash(&new),
+            lines,
+        };
+        let accounts = vec![
+            Account::new("1001", "現金", AccountCategory::Asset).unwrap(),
+            Account::new("4001", "売上", AccountCategory::Revenue).unwrap(),
+        ];
+        let fiscal_years = vec![FiscalYear::new(
+            TaxYear::new(2025).unwrap(),
+            FiscalYearStatus::Open,
+        )];
+        let tb = trial_balance(&accounts, &[], std::slice::from_ref(&journal)).unwrap();
+        prop_assert!(tb.is_balanced());
+        let bs = balance_sheet(&accounts, &[], std::slice::from_ref(&journal)).unwrap();
+        prop_assert_eq!(bs.total_assets, bs.total_liabilities_and_equity);
+        let issues = verify_records(&accounts, &fiscal_years, &[], &[journal]);
+        prop_assert!(issues.is_empty(), "{issues:?}");
     }
 }

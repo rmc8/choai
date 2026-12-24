@@ -45,6 +45,17 @@ impl IsoDate {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// 西暦年（`1..=9999`）を返す。`IsoDate` の不変条件により必ず成功する。
+    #[must_use]
+    pub fn year(&self) -> i32 {
+        let bytes = self.0.as_bytes();
+        let mut year = 0_i32;
+        for &byte in &bytes[0..4] {
+            year = year * 10 + i32::from(byte - b'0');
+        }
+        year
+    }
 }
 
 impl fmt::Display for IsoDate {

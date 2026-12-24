@@ -59,4 +59,31 @@ pub enum StoreError {
         /// 出所。
         source_id: String,
     },
+    /// `ledger` の検証・ドメインエラー。
+    #[error(transparent)]
+    Ledger(#[from] choai_core::LedgerError),
+    /// 会計年度が見つからない。
+    #[error("会計年度が見つかりません: {0}")]
+    FiscalYearNotFound(i32),
+    /// 会計年度が既に存在する。
+    #[error("会計年度は既に存在します: {0}")]
+    FiscalYearAlreadyExists(i32),
+    /// 会計年度が締め切られている。
+    #[error("会計年度は締め切られています: {0}")]
+    FiscalYearClosed(i32),
+    /// 勘定科目が見つからない。
+    #[error("勘定科目が見つかりません: {0}")]
+    AccountNotFound(String),
+    /// 勘定科目が既に存在する。
+    #[error("勘定科目は既に存在します: {0}")]
+    AccountAlreadyExists(String),
+    /// 勘定科目が参照されている。
+    #[error("勘定科目は使用中です: {0}")]
+    AccountInUse(String),
+    /// 仕訳が見つからない。
+    #[error("仕訳が見つかりません: {0}")]
+    JournalNotFound(i64),
+    /// 同じ `content_hash` の仕訳が既に存在する。
+    #[error("同じ content_hash の仕訳が既に存在します: {0}")]
+    DuplicateContentHash(String),
 }
