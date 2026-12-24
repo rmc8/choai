@@ -19,10 +19,12 @@ use serde::{Deserialize, Serialize};
 use crate::{IsoDate, SourceRef, TaxYear, Yen};
 
 use super::SecuritiesError;
+use super::income::SecuritiesIncome;
 use super::rsu::RsuVest;
 use super::transaction::SecuritiesTransaction;
 use super::types::{
-    AccountKind, InstrumentKind, SecuritiesAccount, SecuritiesInstrument, TransactionKind,
+    AccountKind, IncomeKind, InstrumentKind, SecuritiesAccount, SecuritiesInstrument,
+    TransactionKind,
 };
 
 /// 計算結果の免責文言（`tax-calc` と同じ）。
@@ -116,6 +118,8 @@ pub struct DisposalTaxInput<'a> {
     pub transactions: &'a [SecuritiesTransaction],
     /// RSU 受給一覧（年分外を含んでよい）。
     pub rsu_vests: &'a [RsuVest],
+    /// 収益一覧。元本払戻金（特別分配金）は取得費を減額する（年分外を含んでよい）。
+    pub income: &'a [SecuritiesIncome],
     /// 口座ごとの申告区分。指定のない口座は [`AccountReporting::Report`]。
     pub reporting: &'a [(i64, AccountReporting)],
 }
@@ -205,6 +209,8 @@ type Event<'a> = (IsoDate, u8, i64, EventKind<'a>);
 enum EventKind<'a> {
     Trade(&'a SecuritiesTransaction),
     Rsu(&'a RsuVest),
+    /// 元本払戻金（特別分配金）。非課税で、取得費を減額する。
+    SpecialReturn(&'a SecuritiesIncome),
 }
 
 /// 年分の譲渡所得等を計算する。
@@ -311,6 +317,21 @@ fn collect_events<'a>(
         }
         events.push((vest.vested_on.clone(), 1, vest.id, EventKind::Rsu(vest)));
     }
+    for item in input.income {
+        if item.kind != IncomeKind::SpecialReturn {
+            continue;
+        }
+        if item.paid_on.year() > year {
+            out_of_year += 1;
+            continue;
+        }
+        events.push((
+            item.paid_on.clone(),
+            2,
+            item.id,
+            EventKind::SpecialReturn(item),
+        ));
+    }
     Ok((events, rsu_salary_revenue, out_of_year))
 }
 
@@ -327,6 +348,7 @@ fn process_events<'a>(
         let (account_id, instrument_id) = match kind {
             EventKind::Trade(tx) => (tx.account_id, tx.instrument_id),
             EventKind::Rsu(vest) => (vest.account_id, vest.instrument_id),
+            EventKind::SpecialReturn(item) => (item.account_id, item.instrument_id),
         };
         let instrument = *instruments
             .get(&instrument_id)
@@ -379,6 +401,15 @@ fn process_events<'a>(
                     .checked_add(vest.shares)
                     .ok_or(crate::KernelError::Overflow)?;
                 pool.cost = pool.cost.checked_add(vest.yen_cost_amount)?;
+            }
+            EventKind::SpecialReturn(item) => {
+                // 元本払戻金（特別分配金）は非課税で、取得費を減額する（負なら 0）。
+                let reduced = pool.cost.checked_sub(item.yen_gross_amount)?;
+                pool.cost = if reduced.as_i64() < 0 {
+                    Yen::ZERO
+                } else {
+                    reduced
+                };
             }
         }
     }
@@ -632,6 +663,7 @@ mod tests {
             instruments,
             transactions,
             rsu_vests,
+            income: &[],
             reporting,
         }
     }
@@ -1192,5 +1224,112 @@ mod tests {
         assert!(result.sources.iter().all(|s| s.checked == "2026-12-25"));
         assert_eq!(result.disclaimer, DISCLAIMER);
         assert_eq!(result.general_gain, Yen::ZERO);
+    }
+
+    fn jpy_special_return(
+        id: i64,
+        account_id: i64,
+        instrument_id: i64,
+        paid_on: &str,
+        gross: i64,
+    ) -> SecuritiesIncome {
+        SecuritiesIncome {
+            id,
+            account_id,
+            instrument_id,
+            kind: IncomeKind::SpecialReturn,
+            paid_on: date(paid_on),
+            gross_amount: FxAmount::new(Currency::Jpy, gross),
+            foreign_tax: FxAmount::new(Currency::Jpy, 0),
+            fx: None,
+            yen_gross_amount: Yen::new(gross),
+            yen_foreign_tax: Yen::ZERO,
+            withholding_tax: Yen::ZERO,
+            memo: None,
+        }
+    }
+
+    #[test]
+    fn special_return_reduces_acquisition_cost_before_sale() {
+        let accounts = [account(1, AccountKind::SpecifiedNoWithholding)];
+        let instruments = [jpy_instrument(10, InstrumentKind::MutualFund)];
+        let transactions = [
+            jpy_tx(
+                1,
+                1,
+                10,
+                TransactionKind::Buy,
+                "2026-01-10",
+                100,
+                100_000,
+                0,
+                0,
+            ),
+            jpy_tx(
+                2,
+                1,
+                10,
+                TransactionKind::Sell,
+                "2026-06-10",
+                50,
+                60_000,
+                0,
+                0,
+            ),
+        ];
+        let income = [jpy_special_return(1, 1, 10, "2026-03-10", 20_000)];
+        let form = DisposalTaxInput {
+            tax_year: year(2026),
+            accounts: &accounts,
+            instruments: &instruments,
+            transactions: &transactions,
+            rsu_vests: &[],
+            income: &income,
+            reporting: &[],
+        };
+        let result = calculate_disposal_tax(&form).unwrap();
+        let group = &result.groups[0];
+        // 取得価額 100,000 − 特別分配金 20,000 = 80,000 → 単価 800 円 × 50 = 40,000 円。
+        assert_eq!(group.acquisition_cost, Yen::new(40_000));
+        assert_eq!(group.gain, Yen::new(20_000));
+        assert_eq!(group.acquisition_cost_remaining, Yen::new(40_000));
+        assert_eq!(group.remaining_quantity, 50);
+    }
+
+    #[test]
+    fn special_return_floors_remaining_cost_at_zero_and_ignores_later_years() {
+        let accounts = [account(1, AccountKind::General)];
+        let instruments = [jpy_instrument(10, InstrumentKind::MutualFund)];
+        let transactions = [jpy_tx(
+            1,
+            1,
+            10,
+            TransactionKind::Buy,
+            "2026-01-10",
+            10,
+            50_000,
+            0,
+            0,
+        )];
+        let income = [
+            jpy_special_return(1, 1, 10, "2026-03-10", 80_000),
+            jpy_special_return(2, 1, 10, "2027-03-10", 10_000),
+        ];
+        let form = DisposalTaxInput {
+            tax_year: year(2026),
+            accounts: &accounts,
+            instruments: &instruments,
+            transactions: &transactions,
+            rsu_vests: &[],
+            income: &income,
+            reporting: &[],
+        };
+        let result = calculate_disposal_tax(&form).unwrap();
+        assert_eq!(result.groups[0].acquisition_cost_remaining, Yen::ZERO);
+        assert!(
+            result.assumptions[0].contains("1 件"),
+            "{:?}",
+            result.assumptions
+        );
     }
 }

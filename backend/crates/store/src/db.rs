@@ -686,4 +686,36 @@ impl Db {
     pub fn delete_rsu_vest(&self, id: i64) -> Result<(), StoreError> {
         self.with_conn(|conn| crate::securities::delete_rsu_vest(conn, id))
     }
+
+    /// 繰越損失の残高一覧を年昇順で返す。
+    ///
+    /// # Errors
+    ///
+    /// クエリまたは保存値の変換に失敗した場合。
+    pub fn list_securities_carryovers(
+        &self,
+    ) -> Result<Vec<choai_core::securities::CarryoverLoss>, StoreError> {
+        self.with_conn(crate::securities::list_loss_carryovers)
+    }
+
+    /// 繰越損失の残高を登録・更新する（年分キー）。
+    ///
+    /// # Errors
+    ///
+    /// 金額が正でない、`SQLite` エラー。
+    pub fn upsert_securities_carryover(
+        &self,
+        loss: &choai_core::securities::CarryoverLoss,
+    ) -> Result<choai_core::securities::CarryoverLoss, StoreError> {
+        self.with_conn(|conn| crate::securities::upsert_loss_carryover(conn, loss))
+    }
+
+    /// 繰越損失の残高を削除する。
+    ///
+    /// # Errors
+    ///
+    /// 残高が無い、`SQLite` エラー。
+    pub fn delete_securities_carryover(&self, year: i32) -> Result<(), StoreError> {
+        self.with_conn(|conn| crate::securities::delete_loss_carryover(conn, year))
+    }
 }

@@ -133,4 +133,7 @@ pub enum StoreError {
     /// RSU 受給が見つからない。
     #[error("RSU 受給が見つかりません: {0}")]
     SecuritiesRsuVestNotFound(i64),
+    /// 繰越損失の残高が見つからない。
+    #[error("繰越損失の残高が見つかりません: {0}")]
+    SecuritiesCarryoverNotFound(i32),
 }

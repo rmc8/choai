@@ -57,6 +57,7 @@ pub fn verify_ledger(conn: &Connection) -> Result<VerificationReport, StoreError
         &mut issues,
     )?;
     check_orphan_lines(conn, &mut issues)?;
+    check_securities_carryovers(conn, &mut issues)?;
     check_asset_orphans(conn, &mut issues)?;
     check_depreciation_journals(conn, &assets, &posts, &mut issues)?;
     check_audit_log(conn, &mut issues)?;
@@ -90,6 +91,47 @@ fn check_orphan_lines(conn: &Connection, issues: &mut Vec<VerifyIssue>) -> Resul
                 "親仕訳が存在しない明細行があります: journal_id={journal_id}, line_no={line_no}"
             ),
         );
+    }
+    Ok(())
+}
+
+fn check_securities_carryovers(
+    conn: &Connection,
+    issues: &mut Vec<VerifyIssue>,
+) -> Result<(), StoreError> {
+    let mut stmt =
+        conn.prepare("SELECT tax_year, amount FROM securities_loss_carryovers ORDER BY tax_year")?;
+    let rows = stmt.query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)))?;
+    let mut entries = Vec::new();
+    for row in rows {
+        entries.push(row?);
+    }
+    let latest_year = entries
+        .iter()
+        .filter(|(year, amount)| (1..=9999).contains(year) && *amount > 0)
+        .map(|(year, _)| *year)
+        .max();
+    for (year, amount) in entries {
+        let subject = format!("securities_carryover:{year}");
+        if !(1..=9999).contains(&year) || amount <= 0 {
+            push(
+                issues,
+                VerifyCode::SecuritiesCarryoverInvalid,
+                subject,
+                format!("繰越損失の残高が不正です: year={year}, amount={amount}"),
+            );
+            continue;
+        }
+        if let Some(latest) = latest_year
+            && year < latest - 3
+        {
+            push(
+                issues,
+                VerifyCode::SecuritiesCarryoverExpired,
+                subject,
+                format!("3 年を超えた繰越損失の残高が残っています: year={year}, latest={latest}"),
+            );
+        }
     }
     Ok(())
 }

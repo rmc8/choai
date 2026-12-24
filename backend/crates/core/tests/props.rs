@@ -427,6 +427,7 @@ proptest! {
             instruments: std::slice::from_ref(&instrument),
             transactions: &transactions,
             rsu_vests: &[],
+            income: &[],
             reporting: &[(1, AccountReporting::Report)],
         });
         let Ok(result) = result else {

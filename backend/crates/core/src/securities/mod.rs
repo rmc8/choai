@@ -7,6 +7,7 @@
 //! 外貨の換算レート種別は記録種別ごとに決まる（[`RecordKind`]・[`allowed_rate_kinds`]）。
 
 mod disposal;
+mod dividend;
 mod fx;
 mod income;
 mod rsu;
@@ -17,6 +18,11 @@ mod verify;
 pub use disposal::{
     AccountReporting, DisposalGroup, DisposalRules, DisposalTaxInput, DisposalTaxResult,
     calculate_disposal_tax, disposal_rules,
+};
+pub use dividend::{
+    CarryoverLoss, CarryoverUsed, DividendBreakdown, DividendGroup, DividendTaxation,
+    DividendTaxationEntry, ListedSecuritiesTaxInput, ListedSecuritiesTaxResult,
+    calculate_listed_securities_tax,
 };
 pub use fx::{FxConversion, RecordKind, allowed_rate_kinds, to_yen};
 pub use income::{NewSecuritiesIncome, SecuritiesIncome};
@@ -201,5 +207,36 @@ pub enum SecuritiesError {
         requested: i64,
         /// 売却時点の保有数量。
         held: i64,
+    },
+    /// 繰越損失の年が対象年分の前年以前 3 年内にない。
+    #[error("繰越損失の年 {year} は年分 {tax_year} の前年以前 3 年内にありません")]
+    CarryoverOutOfRange {
+        /// 指定された損失発生年。
+        year: i32,
+        /// 対象年分。
+        tax_year: i32,
+    },
+    /// 同じ年の繰越損失が重複している。
+    #[error("繰越損失の年が重複しています: {0}")]
+    DuplicateCarryover(i32),
+    /// 繰越損失の金額が正でない。
+    #[error("繰越損失の金額が不正です: year={year}, amount={amount}")]
+    NonPositiveCarryoverAmount {
+        /// 損失発生年。
+        year: i32,
+        /// 指定された金額。
+        amount: i64,
+    },
+    /// 同じ口座の配当等の課税方法が重複している。
+    #[error("口座 {account_id} の配当等の課税方法が重複しています")]
+    DuplicateDividendTaxation {
+        /// 口座 ID。
+        account_id: i64,
+    },
+    /// 申告対象の譲渡損失がある特定口座（源泉徴収あり）の配当等を申告不要にした。
+    #[error("口座 {account_id} は申告対象の譲渡損失があるため、配当等を申告不要にできません")]
+    OmitNotAllowedWithReportedLoss {
+        /// 口座 ID。
+        account_id: i64,
     },
 }

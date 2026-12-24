@@ -63,7 +63,7 @@ fn temp_db_path() -> (TempDir, std::path::PathBuf) {
 fn migrates_fresh_and_v1_databases_to_version_4() -> Result<(), Box<dyn std::error::Error>> {
     let (_dir, path) = temp_db_path();
     let db = Db::open(&path)?;
-    assert_eq!(db.schema_version()?, 6);
+    assert_eq!(db.schema_version()?, 7);
     drop(db);
 
     let (_dir2, v1_path) = temp_db_path();
@@ -73,7 +73,7 @@ fn migrates_fresh_and_v1_databases_to_version_4() -> Result<(), Box<dyn std::err
         conn.execute_batch("PRAGMA user_version = 1;")?;
     }
     let migrated = Db::open(&v1_path)?;
-    assert_eq!(migrated.schema_version()?, 6);
+    assert_eq!(migrated.schema_version()?, 7);
     let has_fx: bool = migrated.with_conn(|conn| {
         let exists: bool = conn.query_row(
             "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'fx_rates')",

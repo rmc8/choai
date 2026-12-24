@@ -137,7 +137,7 @@ fn schema_version_is_6() -> Result<(), Box<dyn std::error::Error>> {
     let dir = TempDir::new()?;
     let path = dir.path().join("choai.db");
     let db = Db::open(&path)?;
-    assert_eq!(db.schema_version()?, 6);
+    assert_eq!(db.schema_version()?, 7);
     Ok(())
 }
 
@@ -615,7 +615,7 @@ fn upgrades_v5_database_keeping_legacy_foreign_rows_detectable()
     }
 
     let db = Db::open(&path)?;
-    assert_eq!(db.schema_version()?, 6);
+    assert_eq!(db.schema_version()?, 7);
     let tx = db
         .get_securities_transaction(1)?
         .expect("legacy transaction");
@@ -636,5 +636,90 @@ fn upgrades_v5_database_keeping_legacy_foreign_rows_detectable()
         codes.contains(&choai_core::VerifyCode::SecuritiesRsuCostRateMissing),
         "{codes:?}"
     );
+    Ok(())
+}
+
+#[test]
+fn carryovers_save_list_update_delete_and_verify() -> Result<(), Box<dyn std::error::Error>> {
+    use choai_core::TaxYear;
+    use choai_core::securities::CarryoverLoss;
+
+    let db = Db::open_in_memory()?;
+    assert!(
+        db.list_securities_carryovers()?.is_empty(),
+        "no carryovers yet"
+    );
+
+    let loss_2025 = CarryoverLoss {
+        year: TaxYear::new(2025)?,
+        amount: Yen::new(120_000),
+    };
+    let loss_2026 = CarryoverLoss {
+        year: TaxYear::new(2026)?,
+        amount: Yen::new(80_000),
+    };
+    assert_eq!(db.upsert_securities_carryover(&loss_2025)?, loss_2025);
+    db.upsert_securities_carryover(&loss_2026)?;
+    assert_eq!(db.list_securities_carryovers()?, vec![loss_2025, loss_2026]);
+
+    // 同じ年分は更新。
+    let updated = CarryoverLoss {
+        year: TaxYear::new(2025)?,
+        amount: Yen::new(60_000),
+    };
+    db.upsert_securities_carryover(&updated)?;
+    let listed = db.list_securities_carryovers()?;
+    assert_eq!(listed[0], updated);
+    assert_eq!(listed.len(), 2);
+    assert!(db.verify_ledger()?.issues.is_empty(), "consistent records");
+
+    // 金額 0 は拒否。
+    let error = db
+        .upsert_securities_carryover(&CarryoverLoss {
+            year: TaxYear::new(2025)?,
+            amount: Yen::ZERO,
+        })
+        .unwrap_err();
+    assert!(matches!(error, StoreError::Securities(_)), "{error}");
+
+    db.delete_securities_carryover(2025)?;
+    let error = db.delete_securities_carryover(2025).unwrap_err();
+    assert!(matches!(
+        error,
+        StoreError::SecuritiesCarryoverNotFound(2025)
+    ));
+
+    // 3 年を超えた残高は verify が検出する。
+    db.with_conn(|conn| {
+        conn.execute(
+            "INSERT INTO securities_loss_carryovers (tax_year, amount) VALUES (2021, 5000)",
+            [],
+        )?;
+        Ok(())
+    })?;
+    let report = db.verify_ledger()?;
+    let expired = report
+        .issues
+        .iter()
+        .find(|issue| issue.code == choai_core::VerifyCode::SecuritiesCarryoverExpired)
+        .expect("expired carryover issue");
+    assert_eq!(expired.subject, "securities_carryover:2021");
+
+    // CHECK を回避して不正値を入れた場合も verify が検出する。
+    db.with_conn(|conn| {
+        conn.execute_batch(
+            "PRAGMA ignore_check_constraints = ON;
+             INSERT INTO securities_loss_carryovers (tax_year, amount) VALUES (2024, 0);
+             PRAGMA ignore_check_constraints = OFF;",
+        )?;
+        Ok(())
+    })?;
+    let report = db.verify_ledger()?;
+    let invalid = report
+        .issues
+        .iter()
+        .find(|issue| issue.code == choai_core::VerifyCode::SecuritiesCarryoverInvalid)
+        .expect("invalid carryover issue");
+    assert_eq!(invalid.subject, "securities_carryover:2024");
     Ok(())
 }

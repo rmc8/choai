@@ -97,6 +97,10 @@ pub enum VerifyCode {
     SecuritiesRsuCostRateMissing,
     /// RSU の保存済み取得費（円）が再計算と一致しない。
     SecuritiesRsuCostYenMismatch,
+    /// 繰越損失の残高が不正（年分範囲外・金額が正でない）。
+    SecuritiesCarryoverInvalid,
+    /// 繰越損失の残高が 3 年を超えて残っている。
+    SecuritiesCarryoverExpired,
     /// 証券台帳の記録のレートが `fx_rates` に存在しない。
     SecuritiesRateMissing,
     /// 証券台帳の記録のレートの値が `fx_rates` と一致しない。
@@ -160,6 +164,8 @@ impl VerifyCode {
             }
             Self::SecuritiesRsuCostRateMissing => "securities_rsu_cost_rate_missing",
             Self::SecuritiesRsuCostYenMismatch => "securities_rsu_cost_yen_mismatch",
+            Self::SecuritiesCarryoverInvalid => "securities_carryover_invalid",
+            Self::SecuritiesCarryoverExpired => "securities_carryover_expired",
             Self::SecuritiesRateMissing => "securities_rate_missing",
             Self::SecuritiesRateMismatch => "securities_rate_mismatch",
             Self::AuditInvalid => "audit_invalid",
