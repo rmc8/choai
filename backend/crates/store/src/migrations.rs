@@ -1,0 +1,25 @@
+use rusqlite::Connection;
+use rusqlite_migration::{M, Migrations};
+
+use crate::error::StoreError;
+
+/// 埋め込みマイグレーション一式。forward-only（down を持たない）。
+const MIGRATIONS: &[M<'static>] = &[M::up(include_str!(
+    "../migrations/0001_journal_audit_log.sql"
+))];
+
+fn migrations() -> Migrations<'static> {
+    Migrations::new(MIGRATIONS.to_vec())
+}
+
+/// このビルドが知っている最大のスキーマ版（`PRAGMA user_version` の上限）。
+pub(crate) fn latest_version() -> u32 {
+    u32::try_from(MIGRATIONS.len()).unwrap_or(u32::MAX)
+}
+
+/// 未適用のマイグレーションを順に適用する。
+pub(crate) fn run(conn: &mut Connection) -> Result<(), StoreError> {
+    migrations()
+        .to_latest(conn)
+        .map_err(|err| StoreError::Migration(err.to_string()))
+}
