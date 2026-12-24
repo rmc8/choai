@@ -132,6 +132,11 @@ fn reports_uncomputable_trial_balance_and_balance_sheet() {
     assert!(
         report_issues
             .iter()
+            .all(|issue| issue.subject == "fiscal_year:2025")
+    );
+    assert!(
+        report_issues
+            .iter()
             .any(|issue| issue.message.contains("残高試算表"))
     );
     assert!(
