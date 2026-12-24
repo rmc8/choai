@@ -15,6 +15,7 @@ mod export;
 pub mod fx;
 pub mod ledger;
 mod migrations;
+pub mod securities;
 
 pub use audit::{AuditAction, AuditLogRow, NewAuditEntry, append_journal_audit};
 pub use backup::{

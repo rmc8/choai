@@ -103,4 +103,34 @@ pub enum StoreError {
         /// 対象年度。
         fiscal_year: i32,
     },
+    /// `securities` の検証・ドメインエラー。
+    #[error(transparent)]
+    Securities(#[from] choai_core::securities::SecuritiesError),
+    /// 証券口座が見つからない。
+    #[error("証券口座が見つかりません: {0}")]
+    SecuritiesAccountNotFound(i64),
+    /// 証券口座が既に存在する。
+    #[error("証券口座は既に存在します: {0}")]
+    SecuritiesAccountAlreadyExists(String),
+    /// 証券口座が参照されている。
+    #[error("証券口座は使用中です: {0}")]
+    SecuritiesAccountInUse(i64),
+    /// 銘柄が見つからない。
+    #[error("銘柄が見つかりません: {0}")]
+    SecuritiesInstrumentNotFound(i64),
+    /// 銘柄が既に存在する。
+    #[error("銘柄は既に存在します: {0}")]
+    SecuritiesInstrumentAlreadyExists(String),
+    /// 銘柄が参照されている。
+    #[error("銘柄は使用中です: {0}")]
+    SecuritiesInstrumentInUse(i64),
+    /// 証券取引が見つからない。
+    #[error("証券取引が見つかりません: {0}")]
+    SecuritiesTransactionNotFound(i64),
+    /// 証券収益が見つからない。
+    #[error("証券収益が見つかりません: {0}")]
+    SecuritiesIncomeNotFound(i64),
+    /// RSU 受給が見つからない。
+    #[error("RSU 受給が見つかりません: {0}")]
+    SecuritiesRsuVestNotFound(i64),
 }

@@ -77,9 +77,9 @@ fn special_asset(service: &str, cost: i64) -> NewFixedAsset {
 }
 
 #[test]
-fn schema_version_is_4() -> Result<(), Box<dyn std::error::Error>> {
+fn schema_version_is_5() -> Result<(), Box<dyn std::error::Error>> {
     let db = Db::open_in_memory()?;
-    assert_eq!(db.schema_version()?, 4);
+    assert_eq!(db.schema_version()?, 5);
     Ok(())
 }
 

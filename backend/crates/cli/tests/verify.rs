@@ -157,3 +157,80 @@ fn verify_detects_missing_depreciation_journal() -> Result<(), Box<dyn std::erro
     );
     Ok(())
 }
+
+#[test]
+fn verify_detects_securities_yen_mismatch() -> Result<(), Box<dyn std::error::Error>> {
+    use choai_core::securities::{
+        AccountKind, FxConversion, InstrumentKind, NewSecuritiesAccount, NewSecuritiesInstrument,
+        NewSecuritiesTransaction, TransactionKind,
+    };
+    use choai_core::{Currency, FxAmount, FxRate, NewFxRate, RateKind, RateOrigin};
+
+    let (_dir, path) = temp_db()?;
+    let db = Db::open(&path)?;
+    let rate = FxRate::new(NewFxRate {
+        rate_date: IsoDate::new("2026-12-23")?,
+        base: Currency::Usd,
+        quote: Currency::Jpy,
+        kind: RateKind::Ttm,
+        numerator: 15_025,
+        denominator: 100,
+        source: "mufg".to_owned(),
+        origin: RateOrigin::BankPublic,
+        acquired_on: IsoDate::new("2026-12-24")?,
+        verified_on: None,
+    })?;
+    db.with_conn(|conn| choai_store::fx::insert_rate(conn, &rate).map(|_| ()))?;
+    let account = db.insert_securities_account(&NewSecuritiesAccount {
+        name: "源泉あり".to_owned(),
+        broker: "SBI証券".to_owned(),
+        kind: AccountKind::SpecifiedWithholding,
+    })?;
+    let instrument = db.insert_securities_instrument(&NewSecuritiesInstrument {
+        symbol: "VT".to_owned(),
+        name: "海外ETF".to_owned(),
+        kind: InstrumentKind::ForeignListedStock,
+        currency: Currency::Usd,
+    })?;
+    let tx = db.insert_securities_transaction(&NewSecuritiesTransaction {
+        account_id: account.id,
+        instrument_id: instrument.id,
+        kind: TransactionKind::Sell,
+        trade_date: IsoDate::new("2026-12-23")?,
+        quantity: 10,
+        price: None,
+        gross_amount: FxAmount::new(Currency::Usd, 120_000),
+        fee: FxAmount::new(Currency::Usd, 0),
+        fx: Some(FxConversion {
+            rate_date: IsoDate::new("2026-12-23")?,
+            kind: RateKind::Ttm,
+            source: "mufg".to_owned(),
+            numerator: 15_025,
+            denominator: 100,
+            rounding: choai_core::FxRounding::Floor,
+        }),
+        withholding_tax: Yen::ZERO,
+        memo: None,
+    })?;
+    db.with_conn(|conn| {
+        conn.execute(
+            "UPDATE securities_transactions SET yen_gross_amount = 1 WHERE id = ?1",
+            [tx.id],
+        )?;
+        Ok(())
+    })?;
+    drop(db);
+
+    let output = run(&["verify", "--db", path.to_str().unwrap(), "--json"])?;
+    assert_eq!(output.status.code(), Some(1));
+    let value: serde_json::Value = serde_json::from_slice(&output.stdout)?;
+    let issues = value["issues"].as_array().expect("issues array");
+    assert!(
+        issues
+            .iter()
+            .any(|issue| issue["code"] == "securities_yen_mismatch"
+                && issue["subject"] == format!("securities_transaction:{}", tx.id)),
+        "{value}"
+    );
+    Ok(())
+}

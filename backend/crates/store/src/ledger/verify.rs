@@ -1,9 +1,12 @@
 use std::collections::HashSet;
 
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::Value;
 
 use choai_core::ledger::assets::{DepreciationPost, FixedAsset, verify_asset_records};
+use choai_core::securities::{
+    FxConversion, RsuVest, SecuritiesIncome, SecuritiesTransaction, verify_securities_records,
+};
 use choai_core::{Side, TaxCategory, VerificationReport, VerifyCode, VerifyIssue, verify_records};
 
 use crate::backup::integrity_check;
@@ -27,6 +30,11 @@ pub fn verify_ledger(conn: &Connection) -> Result<VerificationReport, StoreError
     let journals = crate::ledger::journals::list_all_journals(conn)?;
     let assets = crate::ledger::list_fixed_assets(conn)?;
     let posts = crate::ledger::assets::list_all_depreciation_posts(conn)?;
+    let securities_accounts = crate::securities::list_accounts(conn)?;
+    let securities_instruments = crate::securities::list_instruments(conn)?;
+    let securities_transactions = crate::securities::list_transactions(conn)?;
+    let securities_income = crate::securities::list_income(conn)?;
+    let rsu_vests = crate::securities::list_rsu_vests(conn)?;
     let mut issues = verify_records(&accounts, &fiscal_years, &openings, &journals);
     issues.extend(verify_asset_records(
         &accounts,
@@ -34,6 +42,20 @@ pub fn verify_ledger(conn: &Connection) -> Result<VerificationReport, StoreError
         &assets,
         &posts,
     ));
+    issues.extend(verify_securities_records(
+        &securities_accounts,
+        &securities_instruments,
+        &securities_transactions,
+        &securities_income,
+        &rsu_vests,
+    ));
+    check_securities_fx(
+        conn,
+        &securities_transactions,
+        &securities_income,
+        &rsu_vests,
+        &mut issues,
+    )?;
     check_orphan_lines(conn, &mut issues)?;
     check_asset_orphans(conn, &mut issues)?;
     check_depreciation_journals(conn, &assets, &posts, &mut issues)?;
@@ -151,6 +173,80 @@ fn check_depreciation_journals(
                 format!("償却費の仕訳が記帳内容と一致しません: journal_id={journal_id}"),
             );
         }
+    }
+    Ok(())
+}
+
+fn check_securities_fx(
+    conn: &Connection,
+    transactions: &[SecuritiesTransaction],
+    income: &[SecuritiesIncome],
+    rsu_vests: &[RsuVest],
+    issues: &mut Vec<VerifyIssue>,
+) -> Result<(), StoreError> {
+    for tx in transactions {
+        if let Some(fx) = tx.fx.as_ref() {
+            check_fx_conversion(
+                conn,
+                &format!("securities_transaction:{}", tx.id),
+                fx,
+                issues,
+            )?;
+        }
+    }
+    for item in income {
+        if let Some(fx) = item.fx.as_ref() {
+            check_fx_conversion(conn, &format!("securities_income:{}", item.id), fx, issues)?;
+        }
+    }
+    for vest in rsu_vests {
+        if let Some(fx) = vest.fx.as_ref() {
+            check_fx_conversion(conn, &format!("rsu_vest:{}", vest.id), fx, issues)?;
+        }
+    }
+    Ok(())
+}
+
+fn check_fx_conversion(
+    conn: &Connection,
+    subject: &str,
+    fx: &FxConversion,
+    issues: &mut Vec<VerifyIssue>,
+) -> Result<(), StoreError> {
+    let row = conn
+        .query_row(
+            "SELECT numerator, denominator FROM fx_rates
+             WHERE rate_date = ?1 AND base = 'USD' AND quote = 'JPY' AND kind = ?2 AND source = ?3",
+            params![fx.rate_date.as_str(), fx.kind.as_str(), fx.source],
+            |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)),
+        )
+        .optional()?;
+    match row {
+        None => push(
+            issues,
+            VerifyCode::SecuritiesRateMissing,
+            subject.to_owned(),
+            format!(
+                "為替レートが fx_rates に存在しません: rate_date={}, kind={}, source={}",
+                fx.rate_date,
+                fx.kind.as_str(),
+                fx.source,
+            ),
+        ),
+        Some((numerator, denominator))
+            if numerator != fx.numerator || denominator != fx.denominator =>
+        {
+            push(
+                issues,
+                VerifyCode::SecuritiesRateMismatch,
+                subject.to_owned(),
+                format!(
+                    "為替レートが fx_rates と一致しません: 記録={}/{} 登録={numerator}/{denominator}",
+                    fx.numerator, fx.denominator,
+                ),
+            );
+        }
+        Some(_) => {}
     }
     Ok(())
 }

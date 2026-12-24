@@ -67,6 +67,30 @@ pub enum VerifyCode {
     DepreciationOverDepreciated,
     /// 資産の無い償却エントリがある。
     DepreciationOrphan,
+    /// 証券台帳のフィールドが制約を満たさない。
+    SecuritiesInvalidField,
+    /// 証券台帳の記録が参照する口座が存在しない。
+    SecuritiesUnknownAccount,
+    /// 証券台帳の記録が参照する銘柄が存在しない。
+    SecuritiesUnknownInstrument,
+    /// 証券台帳の記録の通貨が銘柄の通貨と一致しない。
+    SecuritiesCurrencyMismatch,
+    /// 証券台帳の保存済み円換算額が再計算と一致しない。
+    SecuritiesYenMismatch,
+    /// 収益区分が銘柄区分に許されない。
+    SecuritiesIncomeKindNotAllowed,
+    /// 口座区分と記録の組合せでは源泉徴収税額を指定できない。
+    SecuritiesWithholdingNotAllowed,
+    /// 外国源泉税が外国上場株式等以外に指定されている。
+    SecuritiesForeignTaxNotAllowed,
+    /// 外国源泉税が元通貨額を超えている。
+    SecuritiesForeignTaxExceedsGross,
+    /// RSU を上場株式等以外の銘柄で記録している。
+    SecuritiesRsuInstrumentNotAllowed,
+    /// 証券台帳の記録のレートが `fx_rates` に存在しない。
+    SecuritiesRateMissing,
+    /// 証券台帳の記録のレートの値が `fx_rates` と一致しない。
+    SecuritiesRateMismatch,
     /// 監査ログの内容が `action` と整合しない。
     AuditInvalid,
     /// 監査ログの追記専用トリガーが存在しない。
@@ -109,6 +133,18 @@ impl VerifyCode {
             Self::DepreciationUnknownFiscalYear => "depreciation_unknown_fiscal_year",
             Self::DepreciationOverDepreciated => "depreciation_over_depreciated",
             Self::DepreciationOrphan => "depreciation_orphan",
+            Self::SecuritiesInvalidField => "securities_invalid_field",
+            Self::SecuritiesUnknownAccount => "securities_unknown_account",
+            Self::SecuritiesUnknownInstrument => "securities_unknown_instrument",
+            Self::SecuritiesCurrencyMismatch => "securities_currency_mismatch",
+            Self::SecuritiesYenMismatch => "securities_yen_mismatch",
+            Self::SecuritiesIncomeKindNotAllowed => "securities_income_kind_not_allowed",
+            Self::SecuritiesWithholdingNotAllowed => "securities_withholding_not_allowed",
+            Self::SecuritiesForeignTaxNotAllowed => "securities_foreign_tax_not_allowed",
+            Self::SecuritiesForeignTaxExceedsGross => "securities_foreign_tax_exceeds_gross",
+            Self::SecuritiesRsuInstrumentNotAllowed => "securities_rsu_instrument_not_allowed",
+            Self::SecuritiesRateMissing => "securities_rate_missing",
+            Self::SecuritiesRateMismatch => "securities_rate_mismatch",
             Self::AuditInvalid => "audit_invalid",
             Self::AuditTriggerMissing => "audit_trigger_missing",
             Self::IntegrityCheck => "integrity_check",
