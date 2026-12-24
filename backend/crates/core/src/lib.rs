@@ -6,16 +6,17 @@
 //! # 例
 //!
 //! ```rust
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
 //! use choai_core::{Currency, ExchangeRate, FxAmount, Yen, floor_to};
 //!
-//! assert_eq!(floor_to(Yen::new(1_500), 1_000).unwrap(), Yen::new(1_000));
-//! let rate = ExchangeRate::new(Currency::Usd, Currency::Jpy, 15_025, 100).unwrap();
+//! assert_eq!(floor_to(Yen::new(1_500), 1_000)?, Yen::new(1_000));
+//! let rate = ExchangeRate::new(Currency::Usd, Currency::Jpy, 15_025, 100)?;
 //! let yen = rate
-//!     .convert_floor(FxAmount::new(Currency::Usd, 10_000))
-//!     .unwrap()
-//!     .as_yen()
-//!     .unwrap();
+//!     .convert_floor(FxAmount::new(Currency::Usd, 10_000))?
+//!     .as_yen()?;
 //! assert_eq!(yen, Yen::new(15_025));
+//! # Ok(())
+//! # }
 //! ```
 
 #![forbid(unsafe_code)]

@@ -1,15 +1,10 @@
 use std::path::Path;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard};
 
 use rusqlite::{Connection, Transaction};
 
 use choai_core::ledger::assets::{
     DepreciationEntry, DepreciationPost, DepreciationPostSummary, FixedAsset, NewFixedAsset,
-};
-use choai_core::securities::{
-    NewRsuVest, NewSecuritiesAccount, NewSecuritiesIncome, NewSecuritiesInstrument,
-    NewSecuritiesTransaction, RsuVest, SecuritiesAccount, SecuritiesIncome, SecuritiesInstrument,
-    SecuritiesTransaction,
 };
 use choai_core::{
     Account, BalanceSheet, FiscalYear, FiscalYearStatus, GeneralLedger, Journal, JournalBook,
@@ -71,8 +66,9 @@ impl Db {
         })
     }
 
-    fn lock(&self) -> MutexGuard<'_, Connection> {
-        self.conn.lock().unwrap_or_else(PoisonError::into_inner)
+    /// 接続を借用する。ロックが poison（過去の操作が panic）ならエラーにする。
+    fn lock(&self) -> Result<MutexGuard<'_, Connection>, StoreError> {
+        self.conn.lock().map_err(|_| StoreError::ConnectionPoisoned)
     }
 
     /// 現在のスキーマ版（`PRAGMA user_version`）を返す。
@@ -94,12 +90,13 @@ impl Db {
     ///
     /// # Errors
     ///
-    /// `f` が返したエラー、または `SQLite` のエラー。
+    /// `f` が返したエラー、`SQLite` のエラー、またはロックが poison された場合
+    /// （[`StoreError::ConnectionPoisoned`]）。
     pub fn with_conn<T>(
         &self,
         f: impl FnOnce(&Connection) -> Result<T, StoreError>,
     ) -> Result<T, StoreError> {
-        let guard = self.lock();
+        let guard = self.lock()?;
         f(&guard)
     }
 
@@ -107,12 +104,13 @@ impl Db {
     ///
     /// # Errors
     ///
-    /// `f` が返したエラー、または `SQLite` のエラー。
+    /// `f` が返したエラー、`SQLite` のエラー、またはロックが poison された場合
+    /// （[`StoreError::ConnectionPoisoned`]）。
     pub fn with_tx<T>(
         &self,
         f: impl FnOnce(&Transaction<'_>) -> Result<T, StoreError>,
     ) -> Result<T, StoreError> {
-        let mut guard = self.lock();
+        let mut guard = self.lock()?;
         let tx = guard.transaction()?;
         let value = f(&tx)?;
         tx.commit()?;
@@ -123,9 +121,10 @@ impl Db {
     ///
     /// # Errors
     ///
-    /// バックアップ先が既存、パスが扱えない、または `SQLite` のバックアップに失敗した場合。
+    /// バックアップ先が既存、パスが扱えない、`SQLite` のバックアップに失敗した場合、または
+    /// ロックが poison された場合。
     pub fn backup_to(&self, dest: &Path) -> Result<(), StoreError> {
-        let guard = self.lock();
+        let guard = self.lock()?;
         backup::backup_to(&guard, dest)
     }
 
@@ -173,13 +172,14 @@ impl Db {
     ///
     /// # Errors
     ///
-    /// `CSV` の解析・検証エラー、既存レートとの衝突、または `SQLite` のエラー。
+    /// `CSV` の解析・検証エラー、既存レートとの衝突、`SQLite` のエラー、またはロックが
+    /// poison された場合。
     pub fn import_fx_rates_csv(
         &self,
         csv: &str,
         meta: &ImportMeta,
     ) -> Result<ImportSummary, StoreError> {
-        let mut guard = self.lock();
+        let mut guard = self.lock()?;
         crate::fx::import_rates_csv(&mut guard, csv, meta)
     }
 
@@ -278,7 +278,7 @@ impl Db {
         year: TaxYear,
         balances: &[OpeningBalance],
     ) -> Result<(), StoreError> {
-        let mut guard = self.lock();
+        let mut guard = self.lock()?;
         crate::ledger::set_opening_balances(&mut guard, year, balances)
     }
 
@@ -297,7 +297,7 @@ impl Db {
     ///
     /// 会計年度が無い・閉じている、検証失敗、`content_hash` の重複、`SQLite` エラー。
     pub fn create_journal(&self, input: &NewJournal) -> Result<Journal, StoreError> {
-        let mut guard = self.lock();
+        let mut guard = self.lock()?;
         crate::ledger::create_journal(&mut guard, input)
     }
 
@@ -312,7 +312,7 @@ impl Db {
         input: &NewJournal,
         reason: Option<&str>,
     ) -> Result<Journal, StoreError> {
-        let mut guard = self.lock();
+        let mut guard = self.lock()?;
         crate::ledger::update_journal(&mut guard, id, input, reason)
     }
 
@@ -322,7 +322,7 @@ impl Db {
     ///
     /// 仕訳が無い、会計年度が閉じている、`SQLite` エラー。
     pub fn delete_journal(&self, id: i64, reason: Option<&str>) -> Result<(), StoreError> {
-        let mut guard = self.lock();
+        let mut guard = self.lock()?;
         crate::ledger::delete_journal(&mut guard, id, reason)
     }
 
@@ -399,7 +399,7 @@ impl Db {
     ///
     /// 入力検証失敗、少額特例の上限超過、勘定科目の不整合、`SQLite` エラー。
     pub fn create_fixed_asset(&self, input: &NewFixedAsset) -> Result<FixedAsset, StoreError> {
-        let mut guard = self.lock();
+        let mut guard = self.lock()?;
         crate::ledger::create_fixed_asset(&mut guard, input)
     }
 
@@ -431,7 +431,7 @@ impl Db {
         id: i64,
         input: &NewFixedAsset,
     ) -> Result<FixedAsset, StoreError> {
-        let mut guard = self.lock();
+        let mut guard = self.lock()?;
         crate::ledger::update_fixed_asset(&mut guard, id, input)
     }
 
@@ -441,7 +441,7 @@ impl Db {
     ///
     /// 資産が無い、償却エントリがある、`SQLite` エラー。
     pub fn delete_fixed_asset(&self, id: i64) -> Result<(), StoreError> {
-        let mut guard = self.lock();
+        let mut guard = self.lock()?;
         crate::ledger::delete_fixed_asset(&mut guard, id)
     }
 
@@ -476,7 +476,7 @@ impl Db {
     ///
     /// 会計年度が無い・閉じている、検証失敗、記帳済み償却費との競合、`SQLite` エラー。
     pub fn post_depreciation(&self, year: TaxYear) -> Result<DepreciationPostSummary, StoreError> {
-        let mut guard = self.lock();
+        let mut guard = self.lock()?;
         crate::ledger::post_depreciation(&mut guard, year)
     }
 
@@ -488,234 +488,6 @@ impl Db {
     pub fn verify_ledger(&self) -> Result<VerificationReport, StoreError> {
         self.with_conn(crate::ledger::verify_ledger)
     }
-
-    /// 証券口座を登録する。
-    ///
-    /// # Errors
-    ///
-    /// 入力検証失敗、重複、`SQLite` エラー。
-    pub fn insert_securities_account(
-        &self,
-        input: &NewSecuritiesAccount,
-    ) -> Result<SecuritiesAccount, StoreError> {
-        self.with_conn(|conn| crate::securities::insert_account(conn, input))
-    }
-
-    /// 証券口座を削除する。
-    ///
-    /// # Errors
-    ///
-    /// 口座が無い、参照中、`SQLite` エラー。
-    pub fn delete_securities_account(&self, id: i64) -> Result<(), StoreError> {
-        self.with_conn(|conn| crate::securities::delete_account(conn, id))
-    }
-
-    /// 証券口座を取得する。
-    ///
-    /// # Errors
-    ///
-    /// クエリまたは保存値の変換に失敗した場合。
-    pub fn get_securities_account(&self, id: i64) -> Result<Option<SecuritiesAccount>, StoreError> {
-        self.with_conn(|conn| crate::securities::get_account(conn, id))
-    }
-
-    /// 証券口座の一覧を ID 昇順で返す。
-    ///
-    /// # Errors
-    ///
-    /// クエリまたは保存値の変換に失敗した場合。
-    pub fn list_securities_accounts(&self) -> Result<Vec<SecuritiesAccount>, StoreError> {
-        self.with_conn(crate::securities::list_accounts)
-    }
-
-    /// 銘柄を登録する。
-    ///
-    /// # Errors
-    ///
-    /// 入力検証失敗、重複、`SQLite` エラー。
-    pub fn insert_securities_instrument(
-        &self,
-        input: &NewSecuritiesInstrument,
-    ) -> Result<SecuritiesInstrument, StoreError> {
-        self.with_conn(|conn| crate::securities::insert_instrument(conn, input))
-    }
-
-    /// 銘柄を削除する。
-    ///
-    /// # Errors
-    ///
-    /// 銘柄が無い、参照中、`SQLite` エラー。
-    pub fn delete_securities_instrument(&self, id: i64) -> Result<(), StoreError> {
-        self.with_conn(|conn| crate::securities::delete_instrument(conn, id))
-    }
-
-    /// 銘柄を取得する。
-    ///
-    /// # Errors
-    ///
-    /// クエリまたは保存値の変換に失敗した場合。
-    pub fn get_securities_instrument(
-        &self,
-        id: i64,
-    ) -> Result<Option<SecuritiesInstrument>, StoreError> {
-        self.with_conn(|conn| crate::securities::get_instrument(conn, id))
-    }
-
-    /// 銘柄の一覧を ID 昇順で返す。
-    ///
-    /// # Errors
-    ///
-    /// クエリまたは保存値の変換に失敗した場合。
-    pub fn list_securities_instruments(&self) -> Result<Vec<SecuritiesInstrument>, StoreError> {
-        self.with_conn(crate::securities::list_instruments)
-    }
-
-    /// 証券取引を登録する（検証・円換算のうえ円換算額を固定）。
-    ///
-    /// # Errors
-    ///
-    /// 口座・銘柄が無い、検証失敗、`SQLite` エラー。
-    pub fn insert_securities_transaction(
-        &self,
-        input: &NewSecuritiesTransaction,
-    ) -> Result<SecuritiesTransaction, StoreError> {
-        self.with_conn(|conn| crate::securities::insert_transaction(conn, input))
-    }
-
-    /// 証券取引を取得する。
-    ///
-    /// # Errors
-    ///
-    /// クエリまたは保存値の変換に失敗した場合。
-    pub fn get_securities_transaction(
-        &self,
-        id: i64,
-    ) -> Result<Option<SecuritiesTransaction>, StoreError> {
-        self.with_conn(|conn| crate::securities::get_transaction(conn, id))
-    }
-
-    /// 証券取引の一覧を日付・ID 昇順で返す。
-    ///
-    /// # Errors
-    ///
-    /// クエリまたは保存値の変換に失敗した場合。
-    pub fn list_securities_transactions(&self) -> Result<Vec<SecuritiesTransaction>, StoreError> {
-        self.with_conn(crate::securities::list_transactions)
-    }
-
-    /// 証券取引を削除する。
-    ///
-    /// # Errors
-    ///
-    /// 取引が無い、`SQLite` エラー。
-    pub fn delete_securities_transaction(&self, id: i64) -> Result<(), StoreError> {
-        self.with_conn(|conn| crate::securities::delete_transaction(conn, id))
-    }
-
-    /// 証券収益を登録する（検証・円換算のうえ円換算額を固定）。
-    ///
-    /// # Errors
-    ///
-    /// 口座・銘柄が無い、検証失敗、`SQLite` エラー。
-    pub fn insert_securities_income(
-        &self,
-        input: &NewSecuritiesIncome,
-    ) -> Result<SecuritiesIncome, StoreError> {
-        self.with_conn(|conn| crate::securities::insert_income(conn, input))
-    }
-
-    /// 証券収益を取得する。
-    ///
-    /// # Errors
-    ///
-    /// クエリまたは保存値の変換に失敗した場合。
-    pub fn get_securities_income(&self, id: i64) -> Result<Option<SecuritiesIncome>, StoreError> {
-        self.with_conn(|conn| crate::securities::get_income(conn, id))
-    }
-
-    /// 証券収益の一覧を支払日・ID 昇順で返す。
-    ///
-    /// # Errors
-    ///
-    /// クエリまたは保存値の変換に失敗した場合。
-    pub fn list_securities_income(&self) -> Result<Vec<SecuritiesIncome>, StoreError> {
-        self.with_conn(crate::securities::list_income)
-    }
-
-    /// 証券収益を削除する。
-    ///
-    /// # Errors
-    ///
-    /// 収益が無い、`SQLite` エラー。
-    pub fn delete_securities_income(&self, id: i64) -> Result<(), StoreError> {
-        self.with_conn(|conn| crate::securities::delete_income(conn, id))
-    }
-
-    /// RSU 受給を登録する（検証・円換算のうえ円換算額を固定）。
-    ///
-    /// # Errors
-    ///
-    /// 口座・銘柄が無い、検証失敗、`SQLite` エラー。
-    pub fn insert_rsu_vest(&self, input: &NewRsuVest) -> Result<RsuVest, StoreError> {
-        self.with_conn(|conn| crate::securities::insert_rsu_vest(conn, input))
-    }
-
-    /// RSU 受給を取得する。
-    ///
-    /// # Errors
-    ///
-    /// クエリまたは保存値の変換に失敗した場合。
-    pub fn get_rsu_vest(&self, id: i64) -> Result<Option<RsuVest>, StoreError> {
-        self.with_conn(|conn| crate::securities::get_rsu_vest(conn, id))
-    }
-
-    /// RSU 受給の一覧を権利確定日・ID 昇順で返す。
-    ///
-    /// # Errors
-    ///
-    /// クエリまたは保存値の変換に失敗した場合。
-    pub fn list_rsu_vests(&self) -> Result<Vec<RsuVest>, StoreError> {
-        self.with_conn(crate::securities::list_rsu_vests)
-    }
-
-    /// RSU 受給を削除する。
-    ///
-    /// # Errors
-    ///
-    /// RSU 受給が無い、`SQLite` エラー。
-    pub fn delete_rsu_vest(&self, id: i64) -> Result<(), StoreError> {
-        self.with_conn(|conn| crate::securities::delete_rsu_vest(conn, id))
-    }
-
-    /// 繰越損失の残高一覧を年昇順で返す。
-    ///
-    /// # Errors
-    ///
-    /// クエリまたは保存値の変換に失敗した場合。
-    pub fn list_securities_carryovers(
-        &self,
-    ) -> Result<Vec<choai_core::securities::CarryoverLoss>, StoreError> {
-        self.with_conn(crate::securities::list_loss_carryovers)
-    }
-
-    /// 繰越損失の残高を登録・更新する（年分キー）。
-    ///
-    /// # Errors
-    ///
-    /// 金額が正でない、`SQLite` エラー。
-    pub fn upsert_securities_carryover(
-        &self,
-        loss: &choai_core::securities::CarryoverLoss,
-    ) -> Result<choai_core::securities::CarryoverLoss, StoreError> {
-        self.with_conn(|conn| crate::securities::upsert_loss_carryover(conn, loss))
-    }
-
-    /// 繰越損失の残高を削除する。
-    ///
-    /// # Errors
-    ///
-    /// 残高が無い、`SQLite` エラー。
-    pub fn delete_securities_carryover(&self, year: i32) -> Result<(), StoreError> {
-        self.with_conn(|conn| crate::securities::delete_loss_carryover(conn, year))
-    }
 }
+
+mod securities;

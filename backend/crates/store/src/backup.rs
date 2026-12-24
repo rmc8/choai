@@ -17,6 +17,7 @@ pub struct IntegrityReport {
 
 impl IntegrityReport {
     /// 整合している（`integrity_check` が `ok` で外部キー違反なし）か。
+    #[must_use]
     pub fn is_ok(&self) -> bool {
         self.integrity.len() == 1
             && self.integrity.first().is_some_and(|s| s == "ok")

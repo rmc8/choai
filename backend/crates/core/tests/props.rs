@@ -445,4 +445,137 @@ proptest! {
         prop_assert_eq!(result.listed_gain, group.gain);
     }
 
+    #[test]
+    fn listed_securities_tax_invariants_hold(
+        gross in 1_i64..=5_000_000,
+        withholding in 0_i64..=1_000_000,
+        buy in 1_000_i64..=5_000_000,
+        sell in 1_000_i64..=5_000_000,
+        quantity in 1_i64..=50,
+        carryover_amount in 0_i64..=1_000_000,
+    ) {
+        use choai_core::securities::{
+            AccountKind, AccountReporting, CarryoverLoss, IncomeKind, InstrumentKind,
+            ListedSecuritiesTaxInput, SecuritiesAccount, SecuritiesIncome, SecuritiesInstrument,
+            SecuritiesTransaction, TransactionKind, calculate_listed_securities_tax,
+        };
+        use choai_core::{Currency, FxAmount};
+
+        let account = SecuritiesAccount {
+            id: 1,
+            name: "口座".to_owned(),
+            broker: "証券会社".to_owned(),
+            kind: AccountKind::SpecifiedWithholding,
+        };
+        let instrument = SecuritiesInstrument {
+            id: 10,
+            symbol: "7203".to_owned(),
+            name: "上場株式".to_owned(),
+            kind: InstrumentKind::ListedStock,
+            currency: Currency::Jpy,
+        };
+        let buy_tx = SecuritiesTransaction {
+            id: 1,
+            account_id: 1,
+            instrument_id: 10,
+            kind: TransactionKind::Buy,
+            trade_date: IsoDate::new("2026-01-10").unwrap(),
+            contract_date: None,
+            quantity,
+            price: None,
+            gross_amount: FxAmount::new(Currency::Jpy, buy),
+            fee: FxAmount::new(Currency::Jpy, 0),
+            fx: None,
+            yen_gross_amount: Yen::new(buy),
+            yen_fee: Yen::ZERO,
+            withholding_tax: Yen::ZERO,
+            memo: None,
+        };
+        let sell_tx = SecuritiesTransaction {
+            id: 2,
+            account_id: 1,
+            instrument_id: 10,
+            kind: TransactionKind::Sell,
+            trade_date: IsoDate::new("2026-02-10").unwrap(),
+            contract_date: None,
+            quantity,
+            price: None,
+            gross_amount: FxAmount::new(Currency::Jpy, sell),
+            fee: FxAmount::new(Currency::Jpy, 0),
+            fx: None,
+            yen_gross_amount: Yen::new(sell),
+            yen_fee: Yen::ZERO,
+            withholding_tax: Yen::new(withholding),
+            memo: None,
+        };
+        let dividend = SecuritiesIncome {
+            id: 1,
+            account_id: 1,
+            instrument_id: 10,
+            kind: IncomeKind::Dividend,
+            paid_on: IsoDate::new("2026-03-10").unwrap(),
+            gross_amount: FxAmount::new(Currency::Jpy, gross),
+            foreign_tax: FxAmount::new(Currency::Jpy, 0),
+            fx: None,
+            yen_gross_amount: Yen::new(gross),
+            yen_foreign_tax: Yen::ZERO,
+            withholding_tax: Yen::new(withholding),
+            memo: None,
+        };
+        let carryovers = if carryover_amount > 0 {
+            vec![CarryoverLoss {
+                year: TaxYear::new(2025).unwrap(),
+                amount: Yen::new(carryover_amount),
+            }]
+        } else {
+            Vec::new()
+        };
+        let result = calculate_listed_securities_tax(&ListedSecuritiesTaxInput {
+            tax_year: TaxYear::new(2026).unwrap(),
+            accounts: std::slice::from_ref(&account),
+            instruments: std::slice::from_ref(&instrument),
+            transactions: &[buy_tx, sell_tx],
+            rsu_vests: &[],
+            income: std::slice::from_ref(&dividend),
+            reporting: &[(1, AccountReporting::Report)],
+            dividend_taxation: &[],
+            carryover_losses: &carryovers,
+        })
+        .unwrap();
+        prop_assert!(result.listed_gain_after.as_i64() >= 0);
+        prop_assert!(result.dividend_income_after.as_i64() >= 0);
+        prop_assert!(result.interest_income_after.as_i64() >= 0);
+        prop_assert_eq!(result.taxable_base.as_i64() % 1_000, 0);
+        prop_assert!(result.taxable_base.as_i64() >= 0);
+        prop_assert_eq!(
+            result.taxable_base,
+            floor_to(
+                Yen::new(
+                    result.listed_gain_after.as_i64()
+                        + result.dividend_income_after.as_i64()
+                        + result.interest_income_after.as_i64()
+                ),
+                1_000
+            )
+            .unwrap()
+        );
+        prop_assert!(result.income_tax.as_i64() >= 0);
+        prop_assert!(result.reconstruction_tax.as_i64() >= 0);
+        prop_assert!(result.total_tax.as_i64() >= 0);
+        prop_assert_eq!(result.total_tax.as_i64() % 100, 0);
+        if result.filing_tax.as_i64() > 0 {
+            prop_assert_eq!(result.filing_tax.as_i64() % 100, 0);
+        }
+        let carryover_years: Vec<i32> = result
+            .carryover_out
+            .iter()
+            .map(|loss| loss.year.year())
+            .collect();
+        prop_assert!(carryover_years.windows(2).all(|pair| pair[0] < pair[1]));
+        prop_assert!(result.carryover_out.iter().all(|loss| loss.amount.as_i64() > 0));
+        prop_assert!(!result.assumptions.is_empty());
+        prop_assert!(!result.sources.is_empty());
+        prop_assert!(!result.disclaimer.is_empty());
+    }
+
 }

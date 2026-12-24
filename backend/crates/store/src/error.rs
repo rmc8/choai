@@ -9,6 +9,9 @@ pub enum StoreError {
     /// `rusqlite` が返したエラー。
     #[error("SQLite error: {0}")]
     Sqlite(#[from] rusqlite::Error),
+    /// 接続のロックが poison されている（過去の操作が panic した）。
+    #[error("SQLite connection lock is poisoned")]
+    ConnectionPoisoned,
     /// マイグレーションの適用に失敗した。
     #[error("migration failed: {0}")]
     Migration(String),

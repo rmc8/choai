@@ -45,6 +45,8 @@ pub enum VerifyCode {
     TrialBalanceUnbalanced,
     /// 年度の貸借対照表の資産と負債・純資産・当期純利益が一致しない。
     BalanceSheetUnbalanced,
+    /// 残高試算表または貸借対照表を計算できない（勘定科目の欠落・金額のオーバーフロー等）。
+    ReportCalculationFailed,
     /// 固定資産の名称・取得価額・耐用年数・日付・区分・少額要件が不正。
     AssetInvalidField,
     /// 固定資産の勘定科目が存在しない。
@@ -136,6 +138,7 @@ impl VerifyCode {
             Self::OpeningUnbalanced => "opening_unbalanced",
             Self::TrialBalanceUnbalanced => "trial_balance_unbalanced",
             Self::BalanceSheetUnbalanced => "balance_sheet_unbalanced",
+            Self::ReportCalculationFailed => "report_calculation_failed",
             Self::AssetInvalidField => "asset_invalid_field",
             Self::AssetUnknownAccount => "asset_unknown_account",
             Self::AssetAccountCategory => "asset_account_category",
@@ -452,187 +455,48 @@ fn verify_reports(
             .cloned()
             .collect();
         let subject = format!("fiscal_year:{year}");
-        if let Ok(tb) = trial_balance(accounts, &opening_year, &journal_year) {
-            if !tb.is_balanced() {
-                issues.push(issue(
-                    VerifyCode::TrialBalanceUnbalanced,
-                    subject.clone(),
-                    format!(
-                        "残高試算表の貸借が一致しません: 借方 {} 円、貸方 {} 円",
-                        tb.total_debit.as_i64(),
-                        tb.total_credit.as_i64()
-                    ),
-                ));
+        match trial_balance(accounts, &opening_year, &journal_year) {
+            Ok(tb) => {
+                if !tb.is_balanced() {
+                    issues.push(issue(
+                        VerifyCode::TrialBalanceUnbalanced,
+                        subject.clone(),
+                        format!(
+                            "残高試算表の貸借が一致しません: 借方 {} 円、貸方 {} 円",
+                            tb.total_debit.as_i64(),
+                            tb.total_credit.as_i64()
+                        ),
+                    ));
+                }
             }
+            Err(err) => issues.push(issue(
+                VerifyCode::ReportCalculationFailed,
+                subject.clone(),
+                format!("残高試算表を計算できません: {err}"),
+            )),
         }
-        if let Ok(bs) = balance_sheet(accounts, &opening_year, &journal_year) {
-            if bs.total_assets != bs.total_liabilities_and_equity {
-                issues.push(issue(
-                    VerifyCode::BalanceSheetUnbalanced,
-                    subject,
-                    format!(
-                        "貸借対照表が一致しません: 資産 {} 円、負債・純資産・当期純利益 {} 円",
-                        bs.total_assets.as_i64(),
-                        bs.total_liabilities_and_equity.as_i64()
-                    ),
-                ));
+        match balance_sheet(accounts, &opening_year, &journal_year) {
+            Ok(bs) => {
+                if bs.total_assets != bs.total_liabilities_and_equity {
+                    issues.push(issue(
+                        VerifyCode::BalanceSheetUnbalanced,
+                        subject,
+                        format!(
+                            "貸借対照表が一致しません: 資産 {} 円、負債・純資産・当期純利益 {} 円",
+                            bs.total_assets.as_i64(),
+                            bs.total_liabilities_and_equity.as_i64()
+                        ),
+                    ));
+                }
             }
+            Err(err) => issues.push(issue(
+                VerifyCode::ReportCalculationFailed,
+                subject,
+                format!("貸借対照表を計算できません: {err}"),
+            )),
         }
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::ledger::{
-        AccountCategory, FiscalYearStatus, JournalLine, TaxCategory, compute_content_hash,
-    };
-    use crate::{IsoDate, TaxYear, Yen};
-
-    fn accounts() -> Vec<Account> {
-        vec![
-            Account::new("1001", "現金", AccountCategory::Asset).unwrap(),
-            Account::new("4001", "売上", AccountCategory::Revenue).unwrap(),
-        ]
-    }
-
-    fn fiscal_years() -> Vec<FiscalYear> {
-        vec![FiscalYear::new(
-            TaxYear::new(2025).unwrap(),
-            FiscalYearStatus::Open,
-        )]
-    }
-
-    fn valid_journal(id: i64, amount: i64) -> Journal {
-        let lines = vec![
-            JournalLine {
-                side: Side::Debit,
-                account_code: "1001".to_owned(),
-                amount: Yen::new(amount),
-                tax_category: TaxCategory::OutOfScope,
-            },
-            JournalLine {
-                side: Side::Credit,
-                account_code: "4001".to_owned(),
-                amount: Yen::new(amount),
-                tax_category: TaxCategory::TaxableSale10,
-            },
-        ];
-        let date = IsoDate::new("2025-03-01").unwrap();
-        let new = NewJournal {
-            date: date.clone(),
-            description: "売上".to_owned(),
-            counterparty: None,
-            source: "test".to_owned(),
-            lines: lines.clone(),
-        };
-        Journal {
-            id,
-            fiscal_year: TaxYear::new(2025).unwrap(),
-            date,
-            description: "売上".to_owned(),
-            counterparty: None,
-            source: "test".to_owned(),
-            content_hash: compute_content_hash(&new),
-            lines,
-        }
-    }
-
-    #[test]
-    fn valid_data_has_no_issues() {
-        let issues = verify_records(
-            &accounts(),
-            &fiscal_years(),
-            &[],
-            &[valid_journal(1, 50_000)],
-        );
-        assert!(issues.is_empty(), "{issues:?}");
-    }
-
-    #[test]
-    fn detects_line_and_balance_issues() {
-        let mut bad = valid_journal(1, 50_000);
-        bad.lines[0].amount = Yen::new(40_000);
-        let issues = verify_records(&accounts(), &fiscal_years(), &[], &[bad]);
-        let codes: Vec<VerifyCode> = issues.iter().map(|i| i.code).collect();
-        assert!(codes.contains(&VerifyCode::JournalUnbalanced));
-        assert!(codes.contains(&VerifyCode::JournalHashMismatch));
-        assert!(codes.contains(&VerifyCode::TrialBalanceUnbalanced));
-
-        let mut few = valid_journal(1, 50_000);
-        few.lines.truncate(1);
-        let issues = verify_records(&accounts(), &fiscal_years(), &[], &[few]);
-        assert!(
-            issues
-                .iter()
-                .any(|i| i.code == VerifyCode::JournalInsufficientLines)
-        );
-    }
-
-    #[test]
-    fn detects_non_positive_and_unknown_account() {
-        let mut bad = valid_journal(1, 50_000);
-        bad.lines[0].amount = Yen::ZERO;
-        bad.lines[0].account_code = "9999".to_owned();
-        let issues = verify_records(&accounts(), &fiscal_years(), &[], &[bad]);
-        let codes: Vec<VerifyCode> = issues.iter().map(|i| i.code).collect();
-        assert!(codes.contains(&VerifyCode::JournalNonPositiveAmount));
-        assert!(codes.contains(&VerifyCode::JournalUnknownAccount));
-    }
-
-    #[test]
-    fn detects_fiscal_year_and_field_issues() {
-        let mut bad = valid_journal(1, 50_000);
-        bad.fiscal_year = TaxYear::new(2026).unwrap();
-        bad.description = "  ".to_owned();
-        let issues = verify_records(&accounts(), &fiscal_years(), &[], &[bad]);
-        let codes: Vec<VerifyCode> = issues.iter().map(|i| i.code).collect();
-        assert!(codes.contains(&VerifyCode::JournalFiscalYearMismatch));
-        assert!(codes.contains(&VerifyCode::JournalFiscalYearMissing));
-        assert!(codes.contains(&VerifyCode::JournalInvalidField));
-    }
-
-    #[test]
-    fn detects_duplicate_hash() {
-        let a = valid_journal(1, 50_000);
-        let b = valid_journal(2, 50_000);
-        let issues = verify_records(&accounts(), &fiscal_years(), &[], &[a, b]);
-        assert!(
-            issues
-                .iter()
-                .any(|i| i.code == VerifyCode::DuplicateContentHash)
-        );
-    }
-
-    #[test]
-    fn detects_opening_issues() {
-        let openings = [
-            OpeningBalance {
-                fiscal_year: TaxYear::new(2025).unwrap(),
-                account_code: "1001".to_owned(),
-                side: Side::Debit,
-                amount: Yen::new(100),
-            },
-            OpeningBalance {
-                fiscal_year: TaxYear::new(2025).unwrap(),
-                account_code: "9999".to_owned(),
-                side: Side::Credit,
-                amount: Yen::ZERO,
-            },
-        ];
-        let issues = verify_records(&accounts(), &fiscal_years(), &openings, &[]);
-        let codes: Vec<VerifyCode> = issues.iter().map(|i| i.code).collect();
-        assert!(codes.contains(&VerifyCode::OpeningUnknownAccount));
-        assert!(codes.contains(&VerifyCode::OpeningNonPositiveAmount));
-        assert!(codes.contains(&VerifyCode::OpeningUnbalanced));
-
-        let mut other_year = openings[0].clone();
-        other_year.fiscal_year = TaxYear::new(2024).unwrap();
-        let issues = verify_records(&accounts(), &fiscal_years(), &[other_year], &[]);
-        assert!(
-            issues
-                .iter()
-                .any(|i| i.code == VerifyCode::OpeningFiscalYearMissing)
-        );
-    }
-}
+mod tests;

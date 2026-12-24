@@ -393,6 +393,20 @@ fn export_csv_rejects_unknown_and_invalid_tables() -> Result<(), Box<dyn std::er
 }
 
 #[test]
+fn poisoned_connection_lock_returns_error() -> Result<(), Box<dyn std::error::Error>> {
+    let db = Db::open_in_memory()?;
+    let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _: Result<(), StoreError> = db.with_conn(|_| panic!("boom"));
+    }));
+    assert!(panicked.is_err(), "closure must panic");
+    let error = db
+        .with_conn(|_| Ok(()))
+        .expect_err("poisoned lock must fail");
+    assert!(matches!(error, StoreError::ConnectionPoisoned), "{error}");
+    Ok(())
+}
+
+#[test]
 fn db_is_send() {
     fn assert_send<T: Send>() {}
     assert_send::<Db>();

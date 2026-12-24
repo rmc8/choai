@@ -133,7 +133,7 @@ fn insert_rate_fixture(db: &Db, kind: RateKind, numerator: i64) -> Result<(), St
 }
 
 #[test]
-fn schema_version_is_6() -> Result<(), Box<dyn std::error::Error>> {
+fn schema_version_is_current() -> Result<(), Box<dyn std::error::Error>> {
     let dir = TempDir::new()?;
     let path = dir.path().join("choai.db");
     let db = Db::open(&path)?;
