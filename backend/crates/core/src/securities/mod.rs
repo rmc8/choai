@@ -1,9 +1,12 @@
-//! 証券台帳（口座・銘柄・取引・収益・RSU 受給）の記録と円換算。
+//! 証券台帳（口座・銘柄・取引・収益・RSU 受給）の記録と円換算、譲渡所得等の計算。
 //!
-//! 税額計算・申告要否の判定は含めない（第 2 ゲート）。
+//! 税額計算・損益通算・繰越控除・外国税額控除・申告書欄マッピングは含めない
+//! （第 2b–2d ゲート）。
 //! 金額は [`crate::FxAmount`]（最小通貨単位）と [`crate::Yen`]、レートは
 //! [`crate::fx`] の規則で選んだものを [`FxConversion`] として記録に固定する。
+//! 外貨の換算レート種別は記録種別ごとに決まる（[`RecordKind`]・[`allowed_rate_kinds`]）。
 
+mod disposal;
 mod fx;
 mod income;
 mod rsu;
@@ -11,7 +14,11 @@ mod transaction;
 mod types;
 mod verify;
 
-pub use fx::{FxConversion, to_yen};
+pub use disposal::{
+    AccountReporting, DisposalGroup, DisposalRules, DisposalTaxInput, DisposalTaxResult,
+    calculate_disposal_tax, disposal_rules,
+};
+pub use fx::{FxConversion, RecordKind, allowed_rate_kinds, to_yen};
 pub use income::{NewSecuritiesIncome, SecuritiesIncome};
 pub use rsu::{NewRsuVest, RsuVest};
 pub use transaction::{NewSecuritiesTransaction, SecuritiesTransaction};
@@ -22,7 +29,7 @@ pub use types::{
 };
 pub use verify::verify_securities_records;
 
-use crate::Currency;
+use crate::{Currency, IsoDate};
 
 /// `securities` のエラー。
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -84,9 +91,35 @@ pub enum SecuritiesError {
     /// 円建ての記録に為替レートが指定された。
     #[error("円建ての記録に為替レートは指定できません")]
     RateNotAllowed,
-    /// V1 は TTM 以外のレート種別に対応しない。
+    /// TTM のみを受け付ける検証で他のレート種別が指定された。
     #[error("レート種別は TTM のみ対応しています: {0}")]
     UnsupportedRateKind(&'static str),
+    /// 記録種別に許されないレート種別が指定された。
+    #[error("{record} にレート種別 {kind} は使えません")]
+    RateKindNotAllowed {
+        /// 記録種別の `snake_case` 表現（`buy` / `sell` / `redemption` / `income` /
+        /// `rsu_salary` / `rsu_cost`）。
+        record: &'static str,
+        /// レート種別（`ttm` / `tts` / `ttb`）。
+        kind: &'static str,
+    },
+    /// 外貨建ての取引に約定日がない。
+    #[error("外貨建ての取引には約定日が必要です")]
+    ContractDateRequired,
+    /// 円建ての取引に約定日が指定された。
+    #[error("円建ての取引に約定日は指定できません")]
+    ContractDateNotAllowed,
+    /// 約定日が受渡日より後。
+    #[error("約定日 {contract_date} が受渡日 {trade_date} より後です")]
+    ContractDateAfterTradeDate {
+        /// 約定日。
+        contract_date: IsoDate,
+        /// 受渡日。
+        trade_date: IsoDate,
+    },
+    /// 外貨建ての RSU に取得費の為替レートがない。
+    #[error("外貨建ての RSU には取得費の為替レートが必要です")]
+    RsuCostRateRequired,
     /// レートの出所が規則に合わない。
     #[error("レートの出所が不正です: {0:?}")]
     InvalidRateSource(String),
@@ -126,4 +159,47 @@ pub enum SecuritiesError {
     /// メモが 256 文字を超える。
     #[error("メモが長すぎます（最大 256 文字）")]
     MemoTooLong,
+    /// 譲渡所得等の計算で銘柄が入力に存在しない。
+    #[error("銘柄が存在しません: instrument_id={instrument_id}")]
+    UnknownInstrument {
+        /// 銘柄 ID。
+        instrument_id: i64,
+    },
+    /// 譲渡所得等の計算で口座が入力に存在しない。
+    #[error("口座が存在しません: account_id={account_id}")]
+    UnknownAccount {
+        /// 口座 ID。
+        account_id: i64,
+    },
+    /// 譲渡所得等の計算で未対応の年分が指定された。
+    #[error("年分は令和7年分・令和8年分（2025・2026）のみ対応しています: {0}")]
+    UnsupportedTaxYear(i32),
+    /// 申告不要を指定できるのは特定口座（源泉徴収あり）のみ。
+    #[error("口座 {account_id}（{account_kind}）は申告不要にできません")]
+    OmitNotAllowed {
+        /// 口座 ID。
+        account_id: i64,
+        /// 口座区分の `snake_case` 表現。
+        account_kind: &'static str,
+    },
+    /// 同じ口座に複数の申告区分が指定された。
+    #[error("口座 {account_id} の申告区分が重複しています")]
+    DuplicateReporting {
+        /// 口座 ID。
+        account_id: i64,
+    },
+    /// 売却・償還の数量が保有数量を超える。
+    #[error(
+        "数量が不足します: account_id={account_id}, instrument_id={instrument_id}, requested={requested}, held={held}"
+    )]
+    InsufficientQuantity {
+        /// 口座 ID。
+        account_id: i64,
+        /// 銘柄 ID。
+        instrument_id: i64,
+        /// 売却・償還の数量。
+        requested: i64,
+        /// 売却時点の保有数量。
+        held: i64,
+    },
 }

@@ -5,6 +5,54 @@ use crate::{Currency, ExchangeRate, FxAmount, IsoDate, Yen};
 
 use super::SecuritiesError;
 
+/// 外貨換算の対象となる記録の種別。許されるレート種別を決める。
+///
+/// - 売買: 買付 = TTS、売却・償還 = TTB（措通 37の10・37の11共-6）
+/// - 収益（配当・分配金・利子）: TTM（所基通 57の3-2）
+/// - RSU の給与算入額: TTM（所基通 57の3-2）
+/// - RSU の取得費: TTS（措通 37の10・37の11共-6）
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum RecordKind {
+    /// 買付。
+    Buy,
+    /// 売却。
+    Sell,
+    /// 償還。
+    Redemption,
+    /// 収益（配当・分配金・利子）。
+    Income,
+    /// RSU の給与所得に算入する額。
+    RsuSalary,
+    /// RSU の取得費。
+    RsuCost,
+}
+
+impl RecordKind {
+    /// エラー・出力用の `snake_case` 表現。
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Buy => "buy",
+            Self::Sell => "sell",
+            Self::Redemption => "redemption",
+            Self::Income => "income",
+            Self::RsuSalary => "rsu_salary",
+            Self::RsuCost => "rsu_cost",
+        }
+    }
+}
+
+/// 記録種別ごとに許されるレート種別。
+#[must_use]
+pub const fn allowed_rate_kinds(record: RecordKind) -> &'static [RateKind] {
+    match record {
+        RecordKind::Buy | RecordKind::RsuCost => &[RateKind::Tts],
+        RecordKind::Sell | RecordKind::Redemption => &[RateKind::Ttb],
+        RecordKind::Income | RecordKind::RsuSalary => &[RateKind::Ttm],
+    }
+}
+
 /// 円換算に使ったレートと端数方向。`RateSelection`（`fx` の選択結果）から作る。
 ///
 /// 記録に固定して保存し、`verify` が元通貨額から円換算額を再計算して一致を検査する。
@@ -12,7 +60,7 @@ use super::SecuritiesError;
 pub struct FxConversion {
     /// 実際に使ったレートの日付（休日フォールバック後）。
     pub rate_date: IsoDate,
-    /// レート種別。V1 は `Ttm` のみ。
+    /// レート種別（記録種別ごとに許される種別が決まる）。
     pub kind: RateKind,
     /// レートの出所（`fx_rates.source` と一致する）。
     pub source: String,
@@ -43,6 +91,9 @@ impl FxConversion {
 
     /// スナップショットを検証し、`ExchangeRate`（USD → JPY）を返す。
     ///
+    /// TTM のみ受け付ける検証（収益・RSU 給与の既定）。記録種別を区別する場合は
+    /// [`Self::validate_for`] を使う。
+    ///
     /// # Errors
     ///
     /// - `kind` が `Ttm` 以外のとき [`SecuritiesError::UnsupportedRateKind`]
@@ -53,6 +104,28 @@ impl FxConversion {
         if self.kind != RateKind::Ttm {
             return Err(SecuritiesError::UnsupportedRateKind(self.kind.as_str()));
         }
+        self.validate_rate()
+    }
+
+    /// 記録種別に許されたレート種別であることを検証し、`ExchangeRate`（USD → JPY）を返す。
+    ///
+    /// # Errors
+    ///
+    /// - `kind` が記録種別に許されないとき [`SecuritiesError::RateKindNotAllowed`]
+    /// - `source` が規則（`^[a-z0-9][a-z0-9_-]{0,31}$`）に合わないとき
+    ///   [`SecuritiesError::InvalidRateSource`]
+    /// - 分子・分母が正でないとき [`SecuritiesError::Kernel`]（`InvalidRate`）
+    pub fn validate_for(&self, record: RecordKind) -> Result<ExchangeRate, SecuritiesError> {
+        if !allowed_rate_kinds(record).contains(&self.kind) {
+            return Err(SecuritiesError::RateKindNotAllowed {
+                record: record.as_str(),
+                kind: self.kind.as_str(),
+            });
+        }
+        self.validate_rate()
+    }
+
+    fn validate_rate(&self) -> Result<ExchangeRate, SecuritiesError> {
         if !valid_source(&self.source) {
             return Err(SecuritiesError::InvalidRateSource(self.source.clone()));
         }
@@ -84,13 +157,19 @@ fn valid_source(source: &str) -> bool {
 /// - JPY: 金額をそのまま円にする。`fx` は `None` でなければならない
 ///   （指定されていると [`SecuritiesError::RateNotAllowed`]）。
 /// - USD: `fx` が必須（無いと [`SecuritiesError::RateRequired`]）。
+///   `record` に許されたレート種別であることを [`FxConversion::validate_for`] で確かめ、
 ///   `ExchangeRate` の `convert_floor` / `convert_ceil`（`fx.rounding`）で JPY の
 ///   `FxAmount` に換算し、円にする。
 ///
 /// # Errors
 ///
-/// 上記のほか、`fx` の検証エラー・換算のオーバーフロー（[`SecuritiesError::Kernel`]）。
-pub fn to_yen(amount: FxAmount, fx: Option<&FxConversion>) -> Result<Yen, SecuritiesError> {
+/// 上記のほか、`fx` の検証エラー（[`SecuritiesError::RateKindNotAllowed`] など）・
+/// 換算のオーバーフロー（[`SecuritiesError::Kernel`]）。
+pub fn to_yen(
+    amount: FxAmount,
+    fx: Option<&FxConversion>,
+    record: RecordKind,
+) -> Result<Yen, SecuritiesError> {
     match amount.currency() {
         Currency::Jpy => {
             if fx.is_some() {
@@ -100,7 +179,7 @@ pub fn to_yen(amount: FxAmount, fx: Option<&FxConversion>) -> Result<Yen, Securi
         }
         Currency::Usd => {
             let conversion = fx.ok_or(SecuritiesError::RateRequired(Currency::Usd))?;
-            let rate = conversion.validate()?;
+            let rate = conversion.validate_for(record)?;
             let converted = match conversion.rounding {
                 FxRounding::Floor => rate.convert_floor(amount)?,
                 FxRounding::Ceil => rate.convert_ceil(amount)?,
@@ -133,20 +212,28 @@ mod tests {
     #[test]
     fn jpy_passes_through_without_conversion() {
         let amount = FxAmount::new(Currency::Jpy, 123_456);
-        assert_eq!(to_yen(amount, None).unwrap(), Yen::new(123_456));
+        assert_eq!(
+            to_yen(amount, None, RecordKind::Income).unwrap(),
+            Yen::new(123_456)
+        );
     }
 
     #[test]
     fn jpy_rejects_extra_conversion() {
         let amount = FxAmount::new(Currency::Jpy, 100);
-        let error = to_yen(amount, Some(&conversion(FxRounding::Floor))).unwrap_err();
+        let error = to_yen(
+            amount,
+            Some(&conversion(FxRounding::Floor)),
+            RecordKind::Income,
+        )
+        .unwrap_err();
         assert_eq!(error, SecuritiesError::RateNotAllowed);
     }
 
     #[test]
     fn usd_requires_conversion() {
         let amount = FxAmount::new(Currency::Usd, 100);
-        let error = to_yen(amount, None).unwrap_err();
+        let error = to_yen(amount, None, RecordKind::Income).unwrap_err();
         assert_eq!(error, SecuritiesError::RateRequired(Currency::Usd));
     }
 
@@ -155,11 +242,21 @@ mod tests {
         // 1 USD = 150.25 JPY、100 セント = 1 USD → 150.25 円。
         let amount = FxAmount::new(Currency::Usd, 100);
         assert_eq!(
-            to_yen(amount, Some(&conversion(FxRounding::Floor))).unwrap(),
+            to_yen(
+                amount,
+                Some(&conversion(FxRounding::Floor)),
+                RecordKind::Income
+            )
+            .unwrap(),
             Yen::new(150)
         );
         assert_eq!(
-            to_yen(amount, Some(&conversion(FxRounding::Ceil))).unwrap(),
+            to_yen(
+                amount,
+                Some(&conversion(FxRounding::Ceil)),
+                RecordKind::Income
+            )
+            .unwrap(),
             Yen::new(151)
         );
     }
@@ -173,14 +270,18 @@ mod tests {
             ..conversion(FxRounding::Floor)
         };
         let amount = FxAmount::new(Currency::Usd, 1_000);
-        assert_eq!(to_yen(amount, Some(&exact)).unwrap(), Yen::new(1_500));
+        assert_eq!(
+            to_yen(amount, Some(&exact), RecordKind::Income).unwrap(),
+            Yen::new(1_500)
+        );
         assert_eq!(
             to_yen(
                 amount,
                 Some(&FxConversion {
                     rounding: FxRounding::Ceil,
                     ..exact
-                })
+                }),
+                RecordKind::Income
             )
             .unwrap(),
             Yen::new(1_500)
@@ -191,7 +292,12 @@ mod tests {
     fn usd_zero_converts_to_zero() {
         let amount = FxAmount::new(Currency::Usd, 0);
         assert_eq!(
-            to_yen(amount, Some(&conversion(FxRounding::Ceil))).unwrap(),
+            to_yen(
+                amount,
+                Some(&conversion(FxRounding::Ceil)),
+                RecordKind::Income
+            )
+            .unwrap(),
             Yen::ZERO
         );
     }
@@ -204,6 +310,64 @@ mod tests {
         };
         let error = tts.validate().unwrap_err();
         assert!(matches!(error, SecuritiesError::UnsupportedRateKind("tts")));
+    }
+
+    #[test]
+    fn allowed_rate_kinds_depend_on_record_kind() {
+        use RateKind::{Ttb, Ttm, Tts};
+        assert_eq!(allowed_rate_kinds(RecordKind::Buy), &[Tts]);
+        assert_eq!(allowed_rate_kinds(RecordKind::RsuCost), &[Tts]);
+        assert_eq!(allowed_rate_kinds(RecordKind::Sell), &[Ttb]);
+        assert_eq!(allowed_rate_kinds(RecordKind::Redemption), &[Ttb]);
+        assert_eq!(allowed_rate_kinds(RecordKind::Income), &[Ttm]);
+        assert_eq!(allowed_rate_kinds(RecordKind::RsuSalary), &[Ttm]);
+    }
+
+    #[test]
+    fn validate_for_accepts_only_allowed_kinds() {
+        let tts = FxConversion {
+            kind: RateKind::Tts,
+            ..conversion(FxRounding::Floor)
+        };
+        assert!(tts.validate_for(RecordKind::Buy).is_ok());
+        assert!(tts.validate_for(RecordKind::RsuCost).is_ok());
+        let error = tts.validate_for(RecordKind::Sell).unwrap_err();
+        assert_eq!(
+            error,
+            SecuritiesError::RateKindNotAllowed {
+                record: "sell",
+                kind: "tts",
+            }
+        );
+        let ttm = conversion(FxRounding::Floor);
+        let error = ttm.validate_for(RecordKind::Buy).unwrap_err();
+        assert_eq!(
+            error,
+            SecuritiesError::RateKindNotAllowed {
+                record: "buy",
+                kind: "ttm",
+            }
+        );
+    }
+
+    #[test]
+    fn to_yen_uses_record_kind() {
+        let tts = FxConversion {
+            kind: RateKind::Tts,
+            ..conversion(FxRounding::Floor)
+        };
+        let amount = FxAmount::new(Currency::Usd, 100);
+        assert_eq!(
+            to_yen(amount, Some(&tts), RecordKind::Buy).unwrap(),
+            Yen::new(150)
+        );
+        assert_eq!(
+            to_yen(amount, Some(&tts), RecordKind::Sell).unwrap_err(),
+            SecuritiesError::RateKindNotAllowed {
+                record: "sell",
+                kind: "tts",
+            }
+        );
     }
 
     #[test]

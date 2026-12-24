@@ -172,7 +172,7 @@ fn verify_detects_securities_yen_mismatch() -> Result<(), Box<dyn std::error::Er
         rate_date: IsoDate::new("2026-12-23")?,
         base: Currency::Usd,
         quote: Currency::Jpy,
-        kind: RateKind::Ttm,
+        kind: RateKind::Ttb,
         numerator: 15_025,
         denominator: 100,
         source: "mufg".to_owned(),
@@ -196,14 +196,15 @@ fn verify_detects_securities_yen_mismatch() -> Result<(), Box<dyn std::error::Er
         account_id: account.id,
         instrument_id: instrument.id,
         kind: TransactionKind::Sell,
-        trade_date: IsoDate::new("2026-12-23")?,
+        trade_date: IsoDate::new("2026-12-24")?,
+        contract_date: Some(IsoDate::new("2026-12-23")?),
         quantity: 10,
         price: None,
         gross_amount: FxAmount::new(Currency::Usd, 120_000),
         fee: FxAmount::new(Currency::Usd, 0),
         fx: Some(FxConversion {
             rate_date: IsoDate::new("2026-12-23")?,
-            kind: RateKind::Ttm,
+            kind: RateKind::Ttb,
             source: "mufg".to_owned(),
             numerator: 15_025,
             denominator: 100,
@@ -230,6 +231,101 @@ fn verify_detects_securities_yen_mismatch() -> Result<(), Box<dyn std::error::Er
             .iter()
             .any(|issue| issue["code"] == "securities_yen_mismatch"
                 && issue["subject"] == format!("securities_transaction:{}", tx.id)),
+        "{value}"
+    );
+    Ok(())
+}
+
+#[test]
+fn verify_detects_legacy_rate_kind_and_missing_contract_date()
+-> Result<(), Box<dyn std::error::Error>> {
+    use choai_core::securities::{
+        AccountKind, FxConversion, InstrumentKind, NewSecuritiesAccount, NewSecuritiesInstrument,
+        NewSecuritiesTransaction, TransactionKind,
+    };
+    use choai_core::{Currency, FxAmount, FxRate, NewFxRate, RateKind, RateOrigin};
+
+    let (_dir, path) = temp_db()?;
+    let db = Db::open(&path)?;
+    let rate = FxRate::new(NewFxRate {
+        rate_date: IsoDate::new("2026-12-23")?,
+        base: Currency::Usd,
+        quote: Currency::Jpy,
+        kind: RateKind::Ttb,
+        numerator: 15_025,
+        denominator: 100,
+        source: "mufg".to_owned(),
+        origin: RateOrigin::BankPublic,
+        acquired_on: IsoDate::new("2026-12-24")?,
+        verified_on: None,
+    })?;
+    db.with_conn(|conn| choai_store::fx::insert_rate(conn, &rate).map(|_| ()))?;
+    let account = db.insert_securities_account(&NewSecuritiesAccount {
+        name: "源泉あり".to_owned(),
+        broker: "SBI証券".to_owned(),
+        kind: AccountKind::SpecifiedWithholding,
+    })?;
+    let instrument = db.insert_securities_instrument(&NewSecuritiesInstrument {
+        symbol: "VT".to_owned(),
+        name: "海外ETF".to_owned(),
+        kind: InstrumentKind::ForeignListedStock,
+        currency: Currency::Usd,
+    })?;
+    let insert_sell = || -> Result<_, Box<dyn std::error::Error>> {
+        Ok(db.insert_securities_transaction(&NewSecuritiesTransaction {
+            account_id: account.id,
+            instrument_id: instrument.id,
+            kind: TransactionKind::Sell,
+            trade_date: IsoDate::new("2026-12-24")?,
+            contract_date: Some(IsoDate::new("2026-12-23")?),
+            quantity: 10,
+            price: None,
+            gross_amount: FxAmount::new(Currency::Usd, 120_000),
+            fee: FxAmount::new(Currency::Usd, 0),
+            fx: Some(FxConversion {
+                rate_date: IsoDate::new("2026-12-23")?,
+                kind: RateKind::Ttb,
+                source: "mufg".to_owned(),
+                numerator: 15_025,
+                denominator: 100,
+                rounding: choai_core::FxRounding::Floor,
+            }),
+            withholding_tax: Yen::ZERO,
+            memo: None,
+        })?)
+    };
+    let tx = insert_sell()?;
+    let legacy = insert_sell()?;
+    // 1 件目は第 1 ゲート形のレート種別へ、2 件目は約定日なしへ改ざんする。
+    db.with_conn(|conn| {
+        conn.execute(
+            "UPDATE securities_transactions SET fx_kind = 'ttm' WHERE id = ?1",
+            [tx.id],
+        )?;
+        conn.execute(
+            "UPDATE securities_transactions SET contract_date = NULL WHERE id = ?1",
+            [legacy.id],
+        )?;
+        Ok(())
+    })?;
+    drop(db);
+
+    let output = run(&["verify", "--db", path.to_str().unwrap(), "--json"])?;
+    assert_eq!(output.status.code(), Some(1));
+    let value: serde_json::Value = serde_json::from_slice(&output.stdout)?;
+    let issues = value["issues"].as_array().expect("issues array");
+    assert!(
+        issues
+            .iter()
+            .any(|issue| issue["code"] == "securities_rate_kind_mismatch"
+                && issue["subject"] == format!("securities_transaction:{}", tx.id)),
+        "{value}"
+    );
+    assert!(
+        issues
+            .iter()
+            .any(|issue| issue["code"] == "securities_contract_date_missing"
+                && issue["subject"] == format!("securities_transaction:{}", legacy.id)),
         "{value}"
     );
     Ok(())

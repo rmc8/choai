@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use crate::{FxAmount, IsoDate, Yen};
 
 use super::SecuritiesError;
-use super::fx::{FxConversion, to_yen};
+use super::fx::{FxConversion, RecordKind, to_yen};
 use super::transaction::{check_memo, ensure_currency};
 use super::types::{IncomeKind, SecuritiesAccount, SecuritiesInstrument};
 
@@ -152,8 +152,8 @@ pub(crate) fn check_income(
         });
     }
     check_memo(income.memo.as_deref())?;
-    let yen_gross_amount = to_yen(income.gross_amount, income.fx.as_ref())?;
-    let yen_foreign_tax = to_yen(income.foreign_tax, income.fx.as_ref())?;
+    let yen_gross_amount = to_yen(income.gross_amount, income.fx.as_ref(), RecordKind::Income)?;
+    let yen_foreign_tax = to_yen(income.foreign_tax, income.fx.as_ref(), RecordKind::Income)?;
     Ok((yen_gross_amount, yen_foreign_tax))
 }
 

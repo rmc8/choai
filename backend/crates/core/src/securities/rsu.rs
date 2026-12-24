@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use crate::{FxAmount, IsoDate, Yen};
 
 use super::SecuritiesError;
-use super::fx::{FxConversion, to_yen};
+use super::fx::{FxConversion, RecordKind, to_yen};
 use super::transaction::{check_memo, ensure_currency};
 use super::types::SecuritiesInstrument;
 
@@ -14,7 +14,7 @@ pub struct NewRsuVest {
     pub account_id: i64,
     /// 銘柄 ID（上場株式等のみ）。
     pub instrument_id: i64,
-    /// 権利確定日（給与所得の計上日。円換算日の確定は第 2 ゲート）。
+    /// 権利確定日（給与所得の計上日・円換算日の基準）。
     pub vested_on: IsoDate,
     /// 株数（`> 0`）。
     pub shares: i64,
@@ -22,8 +22,10 @@ pub struct NewRsuVest {
     pub fair_value: Option<FxAmount>,
     /// 時価総額（給与所得に算入する元通貨額。`> 0`）。
     pub gross_amount: FxAmount,
-    /// 円換算のスナップショット（USD のとき必須、JPY のとき `None`）。
+    /// 給与所得に算入する額の円換算のスナップショット（TTM。USD は必須、JPY は `None`）。
     pub fx: Option<FxConversion>,
+    /// 取得費の円換算のスナップショット（TTS。USD は必須、JPY は `None`）。
+    pub cost_fx: Option<FxConversion>,
     /// メモ（任意、256 文字以内）。
     pub memo: Option<String>,
 }
@@ -45,24 +47,30 @@ pub struct RsuVest {
     pub fair_value: Option<FxAmount>,
     /// 時価総額（元通貨）。
     pub gross_amount: FxAmount,
-    /// 円換算のスナップショット。
+    /// 給与所得に算入する額の円換算のスナップショット（TTM）。
     pub fx: Option<FxConversion>,
-    /// 円換算した時価総額（給与所得に算入する額）。
+    /// 取得費の円換算のスナップショット（TTS）。
+    pub cost_fx: Option<FxConversion>,
+    /// 円換算した時価総額（給与所得に算入する額。TTM）。
     pub yen_amount: Yen,
+    /// 円換算した取得費（TTS）。
+    pub yen_cost_amount: Yen,
     /// メモ。
     pub memo: Option<String>,
 }
 
 impl RsuVest {
-    /// 検証し、円換算額（`yen_amount`）を計算した RSU 受給を作る。
+    /// 検証し、円換算額（`yen_amount` = 給与算入額 TTM、`yen_cost_amount` = 取得費 TTS）を
+    /// 計算した RSU 受給を作る。
     ///
     /// `gross_amount` と `shares × fair_value` の一致は要求しない（端数株・現金精算・
-    /// 報告書の丸めがあるため）。`gross_amount` を給与所得に算入する額の正とする。
+    /// 報告書の丸めがあるため）。`gross_amount` を給与所得に算入する額・取得費の正とする。
     ///
     /// # Errors
     ///
     /// 銘柄区分が上場株式等でない、通貨不一致、株数 `<= 0`、時価総額 `<= 0`、
-    /// 時価の負値、メモ長超過、レートの欠落・余分・不正。
+    /// 時価の負値、メモ長超過、レートの欠落（取得費は [`SecuritiesError::RsuCostRateRequired`]）・
+    /// 余分・種別違反・不正。
     pub fn new(
         id: i64,
         input: NewRsuVest,
@@ -77,24 +85,27 @@ impl RsuVest {
             fair_value: input.fair_value,
             gross_amount: input.gross_amount,
             fx: input.fx,
+            cost_fx: input.cost_fx,
             yen_amount: Yen::ZERO,
+            yen_cost_amount: Yen::ZERO,
             memo: input.memo,
         };
-        let yen_amount = check_rsu(&draft, instrument)?;
+        let (yen_amount, yen_cost_amount) = check_rsu(&draft, instrument)?;
         Ok(Self {
             yen_amount,
+            yen_cost_amount,
             ..draft
         })
     }
 }
 
-/// RSU 受給の制約を検証し、円換算額を再計算する。
+/// RSU 受給の制約を検証し、円換算額（給与算入額 TTM・取得費 TTS）を再計算する。
 ///
 /// `new` と `verify_securities_records` が共有する。
 pub(crate) fn check_rsu(
     vest: &RsuVest,
     instrument: &SecuritiesInstrument,
-) -> Result<Yen, SecuritiesError> {
+) -> Result<(Yen, Yen), SecuritiesError> {
     if !instrument.kind.allows_rsu() {
         return Err(SecuritiesError::RsuInstrumentNotAllowed(
             instrument.kind.as_str(),
@@ -120,7 +131,16 @@ pub(crate) fn check_rsu(
         });
     }
     check_memo(vest.memo.as_deref())?;
-    to_yen(vest.gross_amount, vest.fx.as_ref())
+    let yen_amount = to_yen(vest.gross_amount, vest.fx.as_ref(), RecordKind::RsuSalary)?;
+    if vest.gross_amount.currency() == crate::Currency::Usd && vest.cost_fx.is_none() {
+        return Err(SecuritiesError::RsuCostRateRequired);
+    }
+    let yen_cost_amount = to_yen(
+        vest.gross_amount,
+        vest.cost_fx.as_ref(),
+        RecordKind::RsuCost,
+    )?;
+    Ok((yen_amount, yen_cost_amount))
 }
 
 #[cfg(test)]
@@ -156,6 +176,14 @@ mod tests {
         }
     }
 
+    fn cost_fx() -> FxConversion {
+        FxConversion {
+            kind: RateKind::Tts,
+            numerator: 15_000,
+            ..fx()
+        }
+    }
+
     fn usd_input() -> NewRsuVest {
         NewRsuVest {
             account_id: 1,
@@ -165,6 +193,7 @@ mod tests {
             fair_value: Some(FxAmount::new(Currency::Usd, 12_000)),
             gross_amount: FxAmount::new(Currency::Usd, 120_000),
             fx: Some(fx()),
+            cost_fx: Some(cost_fx()),
             memo: None,
         }
     }
@@ -177,8 +206,10 @@ mod tests {
             &instrument(InstrumentKind::ForeignListedStock, Currency::Usd),
         )
         .unwrap();
-        // 1,200.00 USD × 150.25 = 180,300 円。
+        // 給与算入額: 1,200.00 USD × 150.25 (TTM) = 180,300 円。
         assert_eq!(vest.yen_amount, Yen::new(180_300));
+        // 取得費: 1,200.00 USD × 150.00 (TTS) = 180,000 円。
+        assert_eq!(vest.yen_cost_amount, Yen::new(180_000));
     }
 
     #[test]
@@ -194,6 +225,7 @@ mod tests {
         .unwrap();
         assert_eq!(vest.shares, 10);
         assert_eq!(vest.yen_amount, Yen::new(180_301));
+        assert_eq!(vest.yen_cost_amount, Yen::new(180_001));
     }
 
     #[test]
@@ -201,6 +233,7 @@ mod tests {
         for kind in [InstrumentKind::MutualFund, InstrumentKind::Mmf] {
             let mut input = usd_input();
             input.fx = None;
+            input.cost_fx = None;
             input.fair_value = None;
             input.gross_amount = FxAmount::new(Currency::Jpy, 100_000);
             let error = RsuVest::new(1, input, &instrument(kind, Currency::Jpy)).unwrap_err();
@@ -222,6 +255,7 @@ mod tests {
             fair_value: Some(FxAmount::new(Currency::Jpy, 2_500)),
             gross_amount: FxAmount::new(Currency::Jpy, 250_000),
             fx: None,
+            cost_fx: None,
             memo: None,
         };
         let vest = RsuVest::new(
@@ -231,6 +265,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(vest.yen_amount, Yen::new(250_000));
+        assert_eq!(vest.yen_cost_amount, Yen::new(250_000));
     }
 
     #[test]
@@ -283,5 +318,76 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(error, SecuritiesError::RateRequired(Currency::Usd));
+    }
+
+    #[test]
+    fn rejects_missing_cost_fx_for_usd() {
+        let mut input = usd_input();
+        input.cost_fx = None;
+        let error = RsuVest::new(
+            1,
+            input,
+            &instrument(InstrumentKind::ForeignListedStock, Currency::Usd),
+        )
+        .unwrap_err();
+        assert_eq!(error, SecuritiesError::RsuCostRateRequired);
+    }
+
+    #[test]
+    fn enforces_rate_kind_for_salary_and_cost() {
+        // 給与算入額（fx）に TTS は不可。
+        let mut input = usd_input();
+        input.fx = Some(cost_fx());
+        let error = RsuVest::new(
+            1,
+            input,
+            &instrument(InstrumentKind::ForeignListedStock, Currency::Usd),
+        )
+        .unwrap_err();
+        assert_eq!(
+            error,
+            SecuritiesError::RateKindNotAllowed {
+                record: "rsu_salary",
+                kind: "tts",
+            }
+        );
+
+        // 取得費（cost_fx）に TTM は不可。
+        let mut input = usd_input();
+        input.cost_fx = Some(fx());
+        let error = RsuVest::new(
+            1,
+            input,
+            &instrument(InstrumentKind::ForeignListedStock, Currency::Usd),
+        )
+        .unwrap_err();
+        assert_eq!(
+            error,
+            SecuritiesError::RateKindNotAllowed {
+                record: "rsu_cost",
+                kind: "ttm",
+            }
+        );
+
+        // JPY に cost_fx は不可。
+        let mut input = NewRsuVest {
+            account_id: 1,
+            instrument_id: 10,
+            vested_on: date("2026-12-23"),
+            shares: 100,
+            fair_value: Some(FxAmount::new(Currency::Jpy, 2_500)),
+            gross_amount: FxAmount::new(Currency::Jpy, 250_000),
+            fx: None,
+            cost_fx: Some(cost_fx()),
+            memo: None,
+        };
+        input.cost_fx = Some(cost_fx());
+        let error = RsuVest::new(
+            1,
+            input,
+            &instrument(InstrumentKind::ListedStock, Currency::Jpy),
+        )
+        .unwrap_err();
+        assert_eq!(error, SecuritiesError::RateNotAllowed);
     }
 }

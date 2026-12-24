@@ -365,4 +365,83 @@ proptest! {
         prop_assert!(higher <= lower);
     }
 
+    #[test]
+    fn disposal_group_invariants_hold_for_any_trade_sequence(
+        events in prop::collection::vec(
+            (
+                prop::bool::weighted(0.4),
+                1_i64..=50,
+                100_i64..=1_000_000,
+                0_i64..=1_000,
+            ),
+            1..=8,
+        ),
+    ) {
+        use choai_core::securities::{
+            AccountKind, DisposalTaxInput, InstrumentKind, SecuritiesAccount,
+            SecuritiesInstrument, SecuritiesTransaction, TransactionKind, calculate_disposal_tax,
+        };
+        use choai_core::{AccountReporting, Currency, FxAmount};
+        let account = SecuritiesAccount {
+            id: 1,
+            name: "口座".to_owned(),
+            broker: "証券会社".to_owned(),
+            kind: AccountKind::SpecifiedNoWithholding,
+        };
+        let instrument = SecuritiesInstrument {
+            id: 10,
+            symbol: "7203".to_owned(),
+            name: "上場株式".to_owned(),
+            kind: InstrumentKind::ListedStock,
+            currency: Currency::Jpy,
+        };
+        let transactions: Vec<SecuritiesTransaction> = events
+            .iter()
+            .enumerate()
+            .map(|(i, &(is_buy, quantity, gross, fee))| SecuritiesTransaction {
+                id: i64::try_from(i).unwrap_or(0) + 1,
+                account_id: 1,
+                instrument_id: 10,
+                kind: if is_buy {
+                    TransactionKind::Buy
+                } else {
+                    TransactionKind::Sell
+                },
+                trade_date: IsoDate::new(&format!("2026-01-{:02}", i + 1)).unwrap(),
+                contract_date: None,
+                quantity,
+                price: None,
+                gross_amount: FxAmount::new(Currency::Jpy, gross),
+                fee: FxAmount::new(Currency::Jpy, fee),
+                fx: None,
+                yen_gross_amount: Yen::new(gross),
+                yen_fee: Yen::new(fee),
+                withholding_tax: Yen::ZERO,
+                memo: None,
+            })
+            .collect();
+        let tax_year = TaxYear::new(2026).unwrap();
+        let result = calculate_disposal_tax(&DisposalTaxInput {
+            tax_year,
+            accounts: std::slice::from_ref(&account),
+            instruments: std::slice::from_ref(&instrument),
+            transactions: &transactions,
+            rsu_vests: &[],
+            reporting: &[(1, AccountReporting::Report)],
+        });
+        let Ok(result) = result else {
+            return Ok(());
+        };
+        let group = &result.groups[0];
+        prop_assert_eq!(
+            group.gain.as_i64(),
+            group.proceeds.as_i64()
+                - group.acquisition_cost.as_i64()
+                - group.transfer_fees.as_i64()
+        );
+        prop_assert!(group.remaining_quantity >= 0);
+        prop_assert!(group.acquisition_cost_remaining.as_i64() >= 0);
+        prop_assert_eq!(result.listed_gain, group.gain);
+    }
+
 }

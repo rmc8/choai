@@ -3,8 +3,18 @@ use serde::{Deserialize, Serialize};
 use crate::{FxAmount, IsoDate, Yen};
 
 use super::SecuritiesError;
-use super::fx::{FxConversion, to_yen};
+use super::fx::{FxConversion, RecordKind, to_yen};
 use super::types::{MAX_MEMO, SecuritiesAccount, SecuritiesInstrument, TransactionKind};
+
+impl From<TransactionKind> for RecordKind {
+    fn from(kind: TransactionKind) -> Self {
+        match kind {
+            TransactionKind::Buy => Self::Buy,
+            TransactionKind::Sell => Self::Sell,
+            TransactionKind::Redemption => Self::Redemption,
+        }
+    }
+}
 
 /// 取引の入力。金額・数量は検証前。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -15,8 +25,10 @@ pub struct NewSecuritiesTransaction {
     pub instrument_id: i64,
     /// 取引区分。
     pub kind: TransactionKind,
-    /// 受渡日（譲渡の年分・円換算日の基準。特定口座は受渡日）。
+    /// 受渡日（譲渡の年分の基準）。
     pub trade_date: IsoDate,
+    /// 約定日（円換算レートの基準。USD は必須で `trade_date` 以前、JPY は `None`）。
+    pub contract_date: Option<IsoDate>,
     /// 株数・口数（`> 0`、整数）。
     pub quantity: i64,
     /// 1 株・1 口当たりの単価（元通貨の最小単位）。任意。
@@ -44,8 +56,10 @@ pub struct SecuritiesTransaction {
     pub instrument_id: i64,
     /// 取引区分。
     pub kind: TransactionKind,
-    /// 受渡日。
+    /// 受渡日（年分の基準）。
     pub trade_date: IsoDate,
+    /// 約定日（円換算レートの基準。USD のみ）。
+    pub contract_date: Option<IsoDate>,
     /// 株数・口数。
     pub quantity: i64,
     /// 1 株・1 口当たりの単価。任意。
@@ -89,6 +103,7 @@ impl SecuritiesTransaction {
             instrument_id: input.instrument_id,
             kind: input.kind,
             trade_date: input.trade_date,
+            contract_date: input.contract_date,
             quantity: input.quantity,
             price: input.price,
             gross_amount: input.gross_amount,
@@ -155,8 +170,27 @@ pub(crate) fn check_transaction(
         });
     }
     check_memo(tx.memo.as_deref())?;
-    let yen_gross_amount = to_yen(tx.gross_amount, tx.fx.as_ref())?;
-    let yen_fee = to_yen(tx.fee, tx.fx.as_ref())?;
+    let record = RecordKind::from(tx.kind);
+    let yen_gross_amount = to_yen(tx.gross_amount, tx.fx.as_ref(), record)?;
+    let yen_fee = to_yen(tx.fee, tx.fx.as_ref(), record)?;
+    match tx.gross_amount.currency() {
+        crate::Currency::Usd => {
+            let Some(contract_date) = tx.contract_date.as_ref() else {
+                return Err(SecuritiesError::ContractDateRequired);
+            };
+            if *contract_date > tx.trade_date {
+                return Err(SecuritiesError::ContractDateAfterTradeDate {
+                    contract_date: contract_date.clone(),
+                    trade_date: tx.trade_date.clone(),
+                });
+            }
+        }
+        crate::Currency::Jpy => {
+            if tx.contract_date.is_some() {
+                return Err(SecuritiesError::ContractDateNotAllowed);
+            }
+        }
+    }
     Ok((yen_gross_amount, yen_fee))
 }
 
@@ -223,15 +257,19 @@ mod tests {
         }
     }
 
-    fn fx(rounding: FxRounding) -> FxConversion {
+    fn fx_with_kind(kind: RateKind, rounding: FxRounding) -> FxConversion {
         FxConversion {
             rate_date: date("2026-12-23"),
-            kind: RateKind::Ttm,
+            kind,
             source: "mufg".to_owned(),
             numerator: 15_025,
             denominator: 100,
             rounding,
         }
+    }
+
+    fn fx(rounding: FxRounding) -> FxConversion {
+        fx_with_kind(RateKind::Ttm, rounding)
     }
 
     fn jpy_input() -> NewSecuritiesTransaction {
@@ -240,6 +278,7 @@ mod tests {
             instrument_id: 10,
             kind: TransactionKind::Buy,
             trade_date: date("2026-12-23"),
+            contract_date: None,
             quantity: 100,
             price: Some(FxAmount::new(Currency::Jpy, 2_500)),
             gross_amount: FxAmount::new(Currency::Jpy, 250_000),
@@ -251,16 +290,21 @@ mod tests {
     }
 
     fn usd_input(kind: TransactionKind) -> NewSecuritiesTransaction {
+        let kind_rate = match kind {
+            TransactionKind::Buy => RateKind::Tts,
+            TransactionKind::Sell | TransactionKind::Redemption => RateKind::Ttb,
+        };
         NewSecuritiesTransaction {
             account_id: 1,
             instrument_id: 20,
             kind,
-            trade_date: date("2026-12-23"),
+            trade_date: date("2026-12-24"),
+            contract_date: Some(date("2026-12-23")),
             quantity: 10,
             price: Some(FxAmount::new(Currency::Usd, 12_000)),
             gross_amount: FxAmount::new(Currency::Usd, 120_000),
             fee: FxAmount::new(Currency::Usd, 100),
-            fx: Some(fx(FxRounding::Floor)),
+            fx: Some(fx_with_kind(kind_rate, FxRounding::Floor)),
             withholding_tax: Yen::ZERO,
             memo: None,
         }
@@ -300,7 +344,7 @@ mod tests {
         input.gross_amount = FxAmount::new(Currency::Usd, 1);
         input.fee = FxAmount::new(Currency::Usd, 1);
         input.price = None;
-        input.fx = Some(fx(FxRounding::Ceil));
+        input.fx = Some(fx_with_kind(RateKind::Tts, FxRounding::Ceil));
         let tx =
             SecuritiesTransaction::new(3, input, &usd_instrument(), &account(AccountKind::General))
                 .unwrap();
@@ -434,6 +478,77 @@ mod tests {
             SecuritiesTransaction::new(1, input, &jpy_instrument(), &account(AccountKind::General))
                 .unwrap_err();
         assert_eq!(error, SecuritiesError::MemoTooLong);
+    }
+
+    #[test]
+    fn requires_contract_date_for_usd_and_rejects_after_trade_date() {
+        let mut input = usd_input(TransactionKind::Sell);
+        input.contract_date = None;
+        let error =
+            SecuritiesTransaction::new(1, input, &usd_instrument(), &account(AccountKind::General))
+                .unwrap_err();
+        assert_eq!(error, SecuritiesError::ContractDateRequired);
+
+        let mut input = usd_input(TransactionKind::Sell);
+        input.trade_date = date("2026-12-22");
+        let error =
+            SecuritiesTransaction::new(1, input, &usd_instrument(), &account(AccountKind::General))
+                .unwrap_err();
+        assert_eq!(
+            error,
+            SecuritiesError::ContractDateAfterTradeDate {
+                contract_date: date("2026-12-23"),
+                trade_date: date("2026-12-22"),
+            }
+        );
+    }
+
+    #[test]
+    fn rejects_contract_date_for_jpy() {
+        let mut input = jpy_input();
+        input.contract_date = Some(date("2026-12-23"));
+        let error =
+            SecuritiesTransaction::new(1, input, &jpy_instrument(), &account(AccountKind::General))
+                .unwrap_err();
+        assert_eq!(error, SecuritiesError::ContractDateNotAllowed);
+    }
+
+    #[test]
+    fn enforces_rate_kind_by_transaction_kind() {
+        // 売却に TTS は不可。
+        let mut input = usd_input(TransactionKind::Sell);
+        input.fx = Some(fx_with_kind(RateKind::Tts, FxRounding::Floor));
+        let error =
+            SecuritiesTransaction::new(1, input, &usd_instrument(), &account(AccountKind::General))
+                .unwrap_err();
+        assert_eq!(
+            error,
+            SecuritiesError::RateKindNotAllowed {
+                record: "sell",
+                kind: "tts",
+            }
+        );
+
+        // 買付に TTM は不可。
+        let mut input = usd_input(TransactionKind::Buy);
+        input.fx = Some(fx(FxRounding::Floor));
+        let error =
+            SecuritiesTransaction::new(1, input, &usd_instrument(), &account(AccountKind::General))
+                .unwrap_err();
+        assert_eq!(
+            error,
+            SecuritiesError::RateKindNotAllowed {
+                record: "buy",
+                kind: "ttm",
+            }
+        );
+
+        // 償還は TTB。
+        let input = usd_input(TransactionKind::Redemption);
+        assert!(
+            SecuritiesTransaction::new(1, input, &usd_instrument(), &account(AccountKind::General))
+                .is_ok()
+        );
     }
 
     #[test]

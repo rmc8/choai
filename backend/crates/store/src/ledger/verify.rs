@@ -200,8 +200,12 @@ fn check_securities_fx(
         }
     }
     for vest in rsu_vests {
+        let subject = format!("rsu_vest:{}", vest.id);
         if let Some(fx) = vest.fx.as_ref() {
-            check_fx_conversion(conn, &format!("rsu_vest:{}", vest.id), fx, issues)?;
+            check_fx_conversion(conn, &subject, fx, issues)?;
+        }
+        if let Some(fx) = vest.cost_fx.as_ref() {
+            check_fx_conversion(conn, &subject, fx, issues)?;
         }
     }
     Ok(())

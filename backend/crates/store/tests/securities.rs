@@ -42,10 +42,10 @@ fn instrument_input(
     }
 }
 
-fn fx(rounding: FxRounding, numerator: i64) -> FxConversion {
+fn fx(kind: RateKind, rounding: FxRounding, numerator: i64) -> FxConversion {
     FxConversion {
         rate_date: date("2026-12-23"),
-        kind: RateKind::Ttm,
+        kind,
         source: "mufg".to_owned(),
         numerator,
         denominator: 100,
@@ -59,6 +59,7 @@ fn jpy_tx(account_id: i64, instrument_id: i64) -> NewSecuritiesTransaction {
         instrument_id,
         kind: TransactionKind::Buy,
         trade_date: date("2026-12-23"),
+        contract_date: None,
         quantity: 100,
         price: Some(FxAmount::new(Currency::Jpy, 2_500)),
         gross_amount: FxAmount::new(Currency::Jpy, 250_000),
@@ -74,12 +75,13 @@ fn usd_tx(account_id: i64, instrument_id: i64) -> NewSecuritiesTransaction {
         account_id,
         instrument_id,
         kind: TransactionKind::Sell,
-        trade_date: date("2026-12-23"),
+        trade_date: date("2026-12-24"),
+        contract_date: Some(date("2026-12-23")),
         quantity: 10,
         price: Some(FxAmount::new(Currency::Usd, 12_000)),
         gross_amount: FxAmount::new(Currency::Usd, 120_000),
         fee: FxAmount::new(Currency::Usd, 100),
-        fx: Some(fx(FxRounding::Floor, 15_025)),
+        fx: Some(fx(RateKind::Ttb, FxRounding::Floor, 15_025)),
         withholding_tax: Yen::new(17_000),
         memo: None,
     }
@@ -93,7 +95,7 @@ fn usd_income(account_id: i64, instrument_id: i64) -> NewSecuritiesIncome {
         paid_on: date("2026-12-23"),
         gross_amount: FxAmount::new(Currency::Usd, 10_000),
         foreign_tax: FxAmount::new(Currency::Usd, 1_000),
-        fx: Some(fx(FxRounding::Floor, 15_025)),
+        fx: Some(fx(RateKind::Ttm, FxRounding::Floor, 15_025)),
         withholding_tax: Yen::new(1_000),
         memo: None,
     }
@@ -107,17 +109,18 @@ fn usd_rsu(account_id: i64, instrument_id: i64) -> NewRsuVest {
         shares: 10,
         fair_value: Some(FxAmount::new(Currency::Usd, 12_000)),
         gross_amount: FxAmount::new(Currency::Usd, 120_000),
-        fx: Some(fx(FxRounding::Floor, 15_025)),
+        fx: Some(fx(RateKind::Ttm, FxRounding::Floor, 15_025)),
+        cost_fx: Some(fx(RateKind::Tts, FxRounding::Floor, 15_000)),
         memo: None,
     }
 }
 
-fn insert_rate_fixture(db: &Db, numerator: i64) -> Result<(), StoreError> {
+fn insert_rate_fixture(db: &Db, kind: RateKind, numerator: i64) -> Result<(), StoreError> {
     let rate = FxRate::new(NewFxRate {
         rate_date: date("2026-12-23"),
         base: Currency::Usd,
         quote: Currency::Jpy,
-        kind: RateKind::Ttm,
+        kind,
         numerator,
         denominator: 100,
         source: "mufg".to_owned(),
@@ -130,11 +133,11 @@ fn insert_rate_fixture(db: &Db, numerator: i64) -> Result<(), StoreError> {
 }
 
 #[test]
-fn schema_version_is_5() -> Result<(), Box<dyn std::error::Error>> {
+fn schema_version_is_6() -> Result<(), Box<dyn std::error::Error>> {
     let dir = TempDir::new()?;
     let path = dir.path().join("choai.db");
     let db = Db::open(&path)?;
-    assert_eq!(db.schema_version()?, 5);
+    assert_eq!(db.schema_version()?, 6);
     Ok(())
 }
 
@@ -227,7 +230,9 @@ fn instruments_insert_list_delete_and_duplicate() -> Result<(), Box<dyn std::err
 #[test]
 fn transactions_income_and_rsu_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
     let db = Db::open_in_memory()?;
-    insert_rate_fixture(&db, 15_025)?;
+    insert_rate_fixture(&db, RateKind::Ttb, 15_025)?;
+    insert_rate_fixture(&db, RateKind::Ttm, 15_025)?;
+    insert_rate_fixture(&db, RateKind::Tts, 15_000)?;
     let general =
         db.insert_securities_account(&account_input("一般", "SBI証券", AccountKind::General))?;
     let withholds = db.insert_securities_account(&account_input(
@@ -255,7 +260,8 @@ fn transactions_income_and_rsu_roundtrip() -> Result<(), Box<dyn std::error::Err
     assert_eq!(usd.yen_gross_amount, Yen::new(180_300));
     assert_eq!(usd.yen_fee, Yen::new(150));
     assert_eq!(usd.withholding_tax, Yen::new(17_000));
-    assert_eq!(usd.fx, Some(fx(FxRounding::Floor, 15_025)));
+    assert_eq!(usd.fx, Some(fx(RateKind::Ttb, FxRounding::Floor, 15_025)));
+    assert_eq!(usd.contract_date, Some(date("2026-12-23")));
 
     let income = db.insert_securities_income(&usd_income(general.id, vt.id))?;
     assert_eq!(income.yen_gross_amount, Yen::new(15_025));
@@ -264,6 +270,7 @@ fn transactions_income_and_rsu_roundtrip() -> Result<(), Box<dyn std::error::Err
 
     let vest = db.insert_rsu_vest(&usd_rsu(withholds.id, vt.id))?;
     assert_eq!(vest.yen_amount, Yen::new(180_300));
+    assert_eq!(vest.yen_cost_amount, Yen::new(180_000));
     assert_eq!(vest.shares, 10);
 
     assert_eq!(db.get_securities_transaction(jpy.id)?, Some(jpy.clone()));
@@ -433,7 +440,9 @@ fn sql_constraints_reject_invalid_rows() -> Result<(), Box<dyn std::error::Error
 fn verify_accepts_consistent_securities_and_reports_no_issues()
 -> Result<(), Box<dyn std::error::Error>> {
     let db = Db::open_in_memory()?;
-    insert_rate_fixture(&db, 15_025)?;
+    insert_rate_fixture(&db, RateKind::Ttb, 15_025)?;
+    insert_rate_fixture(&db, RateKind::Ttm, 15_025)?;
+    insert_rate_fixture(&db, RateKind::Tts, 15_000)?;
     let general =
         db.insert_securities_account(&account_input("一般", "SBI証券", AccountKind::General))?;
     let withholds = db.insert_securities_account(&account_input(
@@ -458,7 +467,7 @@ fn verify_accepts_consistent_securities_and_reports_no_issues()
 #[test]
 fn verify_detects_tampered_yen_amount() -> Result<(), Box<dyn std::error::Error>> {
     let db = Db::open_in_memory()?;
-    insert_rate_fixture(&db, 15_025)?;
+    insert_rate_fixture(&db, RateKind::Ttb, 15_025)?;
     let withholds = db.insert_securities_account(&account_input(
         "源泉あり",
         "SBI証券",
@@ -514,7 +523,7 @@ fn verify_detects_missing_and_mismatched_fx_rate() -> Result<(), Box<dyn std::er
     assert_eq!(missing.subject, format!("securities_transaction:{}", tx.id));
 
     // 値が異なるレートを登録する。
-    insert_rate_fixture(&db, 16_000)?;
+    insert_rate_fixture(&db, RateKind::Ttb, 16_000)?;
     let report = db.verify_ledger()?;
     let mismatch = report
         .issues
@@ -548,7 +557,7 @@ fn verify_detects_nisa_withholding_and_unknown_instrument() -> Result<(), Box<dy
         paid_on: date("2026-12-23"),
         gross_amount: FxAmount::new(Currency::Usd, 10_000),
         foreign_tax: FxAmount::new(Currency::Usd, 1_000),
-        fx: Some(fx(FxRounding::Floor, 15_025)),
+        fx: Some(fx(RateKind::Ttm, FxRounding::Floor, 15_025)),
         withholding_tax: Yen::ZERO,
         memo: None,
     })?;
@@ -567,5 +576,65 @@ fn verify_detects_nisa_withholding_and_unknown_instrument() -> Result<(), Box<dy
         .find(|issue| issue.code == choai_core::VerifyCode::SecuritiesWithholdingNotAllowed)
         .expect("withholding issue");
     assert_eq!(issue.subject, format!("securities_income:{}", income.id));
+    Ok(())
+}
+
+#[test]
+fn upgrades_v5_database_keeping_legacy_foreign_rows_detectable()
+-> Result<(), Box<dyn std::error::Error>> {
+    use rusqlite::Connection;
+
+    let dir = TempDir::new()?;
+    let path = dir.path().join("choai.db");
+    {
+        let conn = Connection::open(&path)?;
+        conn.execute_batch(include_str!("../migrations/0001_journal_audit_log.sql"))?;
+        conn.execute_batch(include_str!("../migrations/0002_fx_rates.sql"))?;
+        conn.execute_batch(include_str!("../migrations/0003_ledger.sql"))?;
+        conn.execute_batch(include_str!("../migrations/0004_assets.sql"))?;
+        conn.execute_batch(include_str!("../migrations/0005_securities.sql"))?;
+        conn.execute_batch(
+            "INSERT INTO securities_accounts (id, name, broker, kind)
+                 VALUES (1, '源泉あり', 'SBI証券', 'specified_withholding');
+             INSERT INTO securities_instruments (id, symbol, name, kind, currency)
+                 VALUES (1, 'VT', '海外ETF', 'foreign_listed_stock', 'USD');
+             INSERT INTO securities_transactions
+                 (id, account_id, instrument_id, kind, trade_date, quantity, gross_minor,
+                  fee_minor, currency, fx_rate_date, fx_kind, fx_source, fx_numerator,
+                  fx_denominator, fx_rounding, yen_gross_amount, yen_fee)
+                 VALUES (1, 1, 1, 'sell', '2026-12-23', 10, 120000, 100, 'USD',
+                         '2026-12-23', 'ttm', 'mufg', 15025, 100, 'floor', 180300, 150);
+             INSERT INTO rsu_vests
+                 (id, account_id, instrument_id, vested_on, shares, gross_minor, currency,
+                  fx_rate_date, fx_kind, fx_source, fx_numerator, fx_denominator, fx_rounding,
+                  yen_amount)
+                 VALUES (1, 1, 1, '2026-12-23', 10, 120000, 'USD',
+                         '2026-12-23', 'ttm', 'mufg', 15025, 100, 'floor', 180300);
+             PRAGMA user_version = 5;",
+        )?;
+    }
+
+    let db = Db::open(&path)?;
+    assert_eq!(db.schema_version()?, 6);
+    let tx = db
+        .get_securities_transaction(1)?
+        .expect("legacy transaction");
+    assert_eq!(tx.contract_date, None);
+    assert_eq!(tx.fx.as_ref().map(|fx| fx.kind), Some(RateKind::Ttm));
+    let vest = db.get_rsu_vest(1)?.expect("legacy rsu vest");
+    assert_eq!(vest.cost_fx, None);
+    assert_eq!(vest.yen_cost_amount, Yen::new(180_300));
+
+    // 旧形の記録は残したまま verify が検出する。
+    let report = db.verify_ledger()?;
+    let codes: Vec<choai_core::VerifyCode> = report.issues.iter().map(|issue| issue.code).collect();
+    assert!(
+        codes.contains(&choai_core::VerifyCode::SecuritiesRateKindMismatch),
+        "{codes:?}"
+    );
+    assert!(
+        codes.contains(&choai_core::VerifyCode::SecuritiesRsuCostRateMissing),
+        "{codes:?}"
+    );
     Ok(())
 }

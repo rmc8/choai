@@ -16,9 +16,9 @@ const ACCOUNT_SELECT: &str = "SELECT id, name, broker, kind FROM securities_acco
 const INSTRUMENT_SELECT: &str =
     "SELECT id, symbol, name, kind, currency FROM securities_instruments";
 const TRANSACTION_SELECT: &str =
-    "SELECT id, account_id, instrument_id, kind, trade_date, quantity, price_minor, gross_minor,
-            fee_minor, currency, fx_rate_date, fx_kind, fx_source, fx_numerator, fx_denominator,
-            fx_rounding, yen_gross_amount, yen_fee, withholding_tax, memo
+    "SELECT id, account_id, instrument_id, kind, trade_date, contract_date, quantity, price_minor,
+            gross_minor, fee_minor, currency, fx_rate_date, fx_kind, fx_source, fx_numerator,
+            fx_denominator, fx_rounding, yen_gross_amount, yen_fee, withholding_tax, memo
      FROM securities_transactions";
 const INCOME_SELECT: &str =
     "SELECT id, account_id, instrument_id, kind, paid_on, gross_minor, foreign_tax_minor,
@@ -28,7 +28,8 @@ const INCOME_SELECT: &str =
 const RSU_SELECT: &str =
     "SELECT id, account_id, instrument_id, vested_on, shares, fair_value_minor, gross_minor,
             currency, fx_rate_date, fx_kind, fx_source, fx_numerator, fx_denominator, fx_rounding,
-            yen_amount, memo
+            cost_fx_rate_date, cost_fx_kind, cost_fx_source, cost_fx_numerator, cost_fx_denominator,
+            cost_fx_rounding, yen_amount, yen_cost_amount, memo
      FROM rsu_vests";
 
 type FxRow = (
@@ -46,6 +47,7 @@ type TransactionRow = (
     i64,
     String,
     String,
+    Option<String>,
     i64,
     Option<i64>,
     i64,
@@ -99,6 +101,13 @@ type RsuRow = (
     Option<i64>,
     Option<i64>,
     Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<i64>,
+    Option<i64>,
+    Option<String>,
+    i64,
     i64,
     Option<String>,
 );
@@ -464,6 +473,7 @@ fn transaction_row(row: &rusqlite::Row<'_>) -> Result<TransactionRow, rusqlite::
         row.get(17)?,
         row.get(18)?,
         row.get(19)?,
+        row.get(20)?,
     ))
 }
 
@@ -474,6 +484,7 @@ fn map_transaction_row(row: TransactionRow) -> Result<SecuritiesTransaction, Sto
         instrument_id,
         kind,
         trade_date,
+        contract_date,
         quantity,
         price_minor,
         gross_minor,
@@ -497,6 +508,7 @@ fn map_transaction_row(row: TransactionRow) -> Result<SecuritiesTransaction, Sto
         instrument_id,
         kind: parse_transaction_kind(&kind)?,
         trade_date: parse_date(&trade_date)?,
+        contract_date: contract_date.as_deref().map(parse_date).transpose()?,
         quantity,
         price: price_minor.map(|minor| FxAmount::new(currency, minor)),
         gross_amount: FxAmount::new(currency, gross_minor),
@@ -537,15 +549,16 @@ pub fn insert_transaction(
     let fx = fx_columns(tx.fx.as_ref());
     conn.execute(
         "INSERT INTO securities_transactions
-           (account_id, instrument_id, kind, trade_date, quantity, price_minor, gross_minor,
-            fee_minor, currency, fx_rate_date, fx_kind, fx_source, fx_numerator, fx_denominator,
-            fx_rounding, yen_gross_amount, yen_fee, withholding_tax, memo)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)",
+           (account_id, instrument_id, kind, trade_date, contract_date, quantity, price_minor,
+            gross_minor, fee_minor, currency, fx_rate_date, fx_kind, fx_source, fx_numerator,
+            fx_denominator, fx_rounding, yen_gross_amount, yen_fee, withholding_tax, memo)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)",
         params![
             tx.account_id,
             tx.instrument_id,
             tx.kind.as_str(),
             tx.trade_date.as_str(),
+            tx.contract_date.as_ref().map(choai_core::IsoDate::as_str),
             tx.quantity,
             tx.price.map(FxAmount::minor_units),
             tx.gross_amount.minor_units(),
@@ -788,6 +801,13 @@ fn rsu_row(row: &rusqlite::Row<'_>) -> Result<RsuRow, rusqlite::Error> {
         row.get(13)?,
         row.get(14)?,
         row.get(15)?,
+        row.get(16)?,
+        row.get(17)?,
+        row.get(18)?,
+        row.get(19)?,
+        row.get(20)?,
+        row.get(21)?,
+        row.get(22)?,
     ))
 }
 
@@ -807,7 +827,14 @@ fn map_rsu_row(row: RsuRow) -> Result<RsuVest, StoreError> {
         fx_numerator,
         fx_denominator,
         fx_rounding,
+        cost_fx_rate_date,
+        cost_fx_kind,
+        cost_fx_source,
+        cost_fx_numerator,
+        cost_fx_denominator,
+        cost_fx_rounding,
         yen_amount,
+        yen_cost_amount,
         memo,
     ) = row;
     let currency = parse_currency(&currency)?;
@@ -827,7 +854,16 @@ fn map_rsu_row(row: RsuRow) -> Result<RsuVest, StoreError> {
             fx_denominator,
             fx_rounding,
         ))?,
+        cost_fx: parse_fx((
+            cost_fx_rate_date,
+            cost_fx_kind,
+            cost_fx_source,
+            cost_fx_numerator,
+            cost_fx_denominator,
+            cost_fx_rounding,
+        ))?,
         yen_amount: Yen::new(yen_amount),
+        yen_cost_amount: Yen::new(yen_cost_amount),
         memo,
     })
 }
@@ -848,12 +884,14 @@ pub fn insert_rsu_vest(conn: &Connection, input: &NewRsuVest) -> Result<RsuVest,
     )?;
     let vest = RsuVest::new(0, input.clone(), &instrument)?;
     let fx = fx_columns(vest.fx.as_ref());
+    let cost_fx = fx_columns(vest.cost_fx.as_ref());
     conn.execute(
         "INSERT INTO rsu_vests
            (account_id, instrument_id, vested_on, shares, fair_value_minor, gross_minor, currency,
             fx_rate_date, fx_kind, fx_source, fx_numerator, fx_denominator, fx_rounding,
-            yen_amount, memo)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+            cost_fx_rate_date, cost_fx_kind, cost_fx_source, cost_fx_numerator,
+            cost_fx_denominator, cost_fx_rounding, yen_amount, yen_cost_amount, memo)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)",
         params![
             vest.account_id,
             vest.instrument_id,
@@ -868,7 +906,14 @@ pub fn insert_rsu_vest(conn: &Connection, input: &NewRsuVest) -> Result<RsuVest,
             fx.3,
             fx.4,
             fx.5,
+            cost_fx.0,
+            cost_fx.1,
+            cost_fx.2,
+            cost_fx.3,
+            cost_fx.4,
+            cost_fx.5,
             vest.yen_amount.as_i64(),
+            vest.yen_cost_amount.as_i64(),
             vest.memo.as_deref(),
         ],
     )?;

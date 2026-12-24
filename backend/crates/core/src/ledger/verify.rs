@@ -87,6 +87,16 @@ pub enum VerifyCode {
     SecuritiesForeignTaxExceedsGross,
     /// RSU を上場株式等以外の銘柄で記録している。
     SecuritiesRsuInstrumentNotAllowed,
+    /// 証券台帳の記録のレート種別が記録種別に許されない。
+    SecuritiesRateKindMismatch,
+    /// 外貨建ての証券取引に約定日がない。
+    SecuritiesContractDateMissing,
+    /// 証券取引の約定日が受渡日より後。
+    SecuritiesContractDateAfterTradeDate,
+    /// 外貨建ての RSU に取得費の為替レートがない。
+    SecuritiesRsuCostRateMissing,
+    /// RSU の保存済み取得費（円）が再計算と一致しない。
+    SecuritiesRsuCostYenMismatch,
     /// 証券台帳の記録のレートが `fx_rates` に存在しない。
     SecuritiesRateMissing,
     /// 証券台帳の記録のレートの値が `fx_rates` と一致しない。
@@ -143,6 +153,13 @@ impl VerifyCode {
             Self::SecuritiesForeignTaxNotAllowed => "securities_foreign_tax_not_allowed",
             Self::SecuritiesForeignTaxExceedsGross => "securities_foreign_tax_exceeds_gross",
             Self::SecuritiesRsuInstrumentNotAllowed => "securities_rsu_instrument_not_allowed",
+            Self::SecuritiesRateKindMismatch => "securities_rate_kind_mismatch",
+            Self::SecuritiesContractDateMissing => "securities_contract_date_missing",
+            Self::SecuritiesContractDateAfterTradeDate => {
+                "securities_contract_date_after_trade_date"
+            }
+            Self::SecuritiesRsuCostRateMissing => "securities_rsu_cost_rate_missing",
+            Self::SecuritiesRsuCostYenMismatch => "securities_rsu_cost_yen_mismatch",
             Self::SecuritiesRateMissing => "securities_rate_missing",
             Self::SecuritiesRateMismatch => "securities_rate_mismatch",
             Self::AuditInvalid => "audit_invalid",

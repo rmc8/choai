@@ -168,15 +168,26 @@ fn verify_rsu_vest(
         return;
     };
     match check_rsu(vest, instrument) {
-        Ok(yen_amount) => {
+        Ok((yen_amount, yen_cost_amount)) => {
             if yen_amount != vest.yen_amount {
                 issues.push(issue(
                     VerifyCode::SecuritiesYenMismatch,
-                    subject,
+                    subject.clone(),
                     format!(
                         "円換算額が再計算と一致しません: 保存={} 再計算={}",
                         vest.yen_amount.as_i64(),
                         yen_amount.as_i64(),
+                    ),
+                ));
+            }
+            if yen_cost_amount != vest.yen_cost_amount {
+                issues.push(issue(
+                    VerifyCode::SecuritiesRsuCostYenMismatch,
+                    subject,
+                    format!(
+                        "取得費が再計算と一致しません: 保存={} 再計算={}",
+                        vest.yen_cost_amount.as_i64(),
+                        yen_cost_amount.as_i64(),
                     ),
                 ));
             }
@@ -199,6 +210,12 @@ fn map_error(error: &SecuritiesError) -> VerifyCode {
         SecuritiesError::RsuInstrumentNotAllowed(_) => {
             VerifyCode::SecuritiesRsuInstrumentNotAllowed
         }
+        SecuritiesError::RateKindNotAllowed { .. } => VerifyCode::SecuritiesRateKindMismatch,
+        SecuritiesError::ContractDateRequired => VerifyCode::SecuritiesContractDateMissing,
+        SecuritiesError::ContractDateAfterTradeDate { .. } => {
+            VerifyCode::SecuritiesContractDateAfterTradeDate
+        }
+        SecuritiesError::RsuCostRateRequired => VerifyCode::SecuritiesRsuCostRateMissing,
         _ => VerifyCode::SecuritiesInvalidField,
     }
 }
@@ -253,6 +270,13 @@ mod tests {
         }
     }
 
+    fn fx_kind(kind: RateKind, rounding: FxRounding) -> FxConversion {
+        FxConversion {
+            kind,
+            ..fx(rounding)
+        }
+    }
+
     fn usd_tx(
         id: i64,
         account: &SecuritiesAccount,
@@ -264,12 +288,13 @@ mod tests {
                 account_id: account.id,
                 instrument_id: instrument.id,
                 kind: TransactionKind::Sell,
-                trade_date: date("2026-12-23"),
+                trade_date: date("2026-12-24"),
+                contract_date: Some(date("2026-12-23")),
                 quantity: 10,
                 price: None,
                 gross_amount: FxAmount::new(Currency::Usd, 120_000),
                 fee: FxAmount::new(Currency::Usd, 100),
-                fx: Some(fx(FxRounding::Floor)),
+                fx: Some(fx_kind(RateKind::Ttb, FxRounding::Floor)),
                 withholding_tax: Yen::ZERO,
                 memo: None,
             },
@@ -314,6 +339,7 @@ mod tests {
                 fair_value: Some(FxAmount::new(Currency::Usd, 12_000)),
                 gross_amount: FxAmount::new(Currency::Usd, 120_000),
                 fx: Some(fx(FxRounding::Floor)),
+                cost_fx: Some(fx_kind(RateKind::Tts, FxRounding::Floor)),
                 memo: None,
             },
             instrument,
@@ -521,6 +547,7 @@ mod tests {
                 fair_value: None,
                 gross_amount: FxAmount::new(Currency::Jpy, 100_000),
                 fx: None,
+                cost_fx: None,
                 memo: None,
             },
             &builder,
@@ -551,5 +578,55 @@ mod tests {
         assert_eq!(issues.len(), 2);
         assert_eq!(issues[0].subject, "securities_transaction:2");
         assert_eq!(issues[1].subject, "securities_transaction:5");
+    }
+
+    #[test]
+    fn detects_rate_kind_and_contract_date_and_rsu_cost_issues() {
+        let accounts = vec![account(1, AccountKind::General)];
+        let instruments = vec![instrument(
+            10,
+            InstrumentKind::ForeignListedStock,
+            Currency::Usd,
+        )];
+
+        // 売却に TTM（旧第 1 ゲートの記録）。
+        let mut wrong_kind = usd_tx(1, &accounts[0], &instruments[0]);
+        wrong_kind.fx = Some(fx(FxRounding::Floor));
+        let issues = verify_securities_records(&accounts, &instruments, &[wrong_kind], &[], &[]);
+        assert_eq!(issues.len(), 1, "{issues:?}");
+        assert_eq!(issues[0].code, VerifyCode::SecuritiesRateKindMismatch);
+
+        // 約定日なし。
+        let mut missing_contract = usd_tx(2, &accounts[0], &instruments[0]);
+        missing_contract.contract_date = None;
+        let issues =
+            verify_securities_records(&accounts, &instruments, &[missing_contract], &[], &[]);
+        assert_eq!(issues.len(), 1, "{issues:?}");
+        assert_eq!(issues[0].code, VerifyCode::SecuritiesContractDateMissing);
+
+        // 約定日が受渡日より後。
+        let mut after_trade = usd_tx(3, &accounts[0], &instruments[0]);
+        after_trade.trade_date = date("2026-12-22");
+        let issues = verify_securities_records(&accounts, &instruments, &[after_trade], &[], &[]);
+        assert_eq!(issues.len(), 1, "{issues:?}");
+        assert_eq!(
+            issues[0].code,
+            VerifyCode::SecuritiesContractDateAfterTradeDate
+        );
+
+        // RSU の取得費レートなし。
+        let mut no_cost_rate = usd_rsu(4, &accounts[0], &instruments[0]);
+        no_cost_rate.cost_fx = None;
+        let issues = verify_securities_records(&accounts, &instruments, &[], &[], &[no_cost_rate]);
+        assert_eq!(issues.len(), 1, "{issues:?}");
+        assert_eq!(issues[0].code, VerifyCode::SecuritiesRsuCostRateMissing);
+
+        // RSU の取得費の改ざん。
+        let mut tampered_cost = usd_rsu(5, &accounts[0], &instruments[0]);
+        tampered_cost.yen_cost_amount = Yen::new(1);
+        let issues = verify_securities_records(&accounts, &instruments, &[], &[], &[tampered_cost]);
+        assert_eq!(issues.len(), 1, "{issues:?}");
+        assert_eq!(issues[0].code, VerifyCode::SecuritiesRsuCostYenMismatch);
+        assert_eq!(issues[0].subject, "rsu_vest:5");
     }
 }

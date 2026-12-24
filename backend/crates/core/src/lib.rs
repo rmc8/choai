@@ -54,11 +54,12 @@ pub use ledger::{
 pub use money::Yen;
 pub use rounding::{ceil_to, floor_to, mul_div_ceil, mul_div_floor};
 pub use securities::{
-    AccountKind, FxConversion, IncomeKind, InstrumentKind, NewRsuVest, NewSecuritiesAccount,
-    NewSecuritiesIncome, NewSecuritiesInstrument, NewSecuritiesTransaction, RsuVest,
+    AccountKind, AccountReporting, DisposalGroup, DisposalRules, DisposalTaxInput,
+    DisposalTaxResult, FxConversion, IncomeKind, InstrumentKind, NewRsuVest, NewSecuritiesAccount,
+    NewSecuritiesIncome, NewSecuritiesInstrument, NewSecuritiesTransaction, RecordKind, RsuVest,
     SecuritiesAccount, SecuritiesError, SecuritiesIncome, SecuritiesInstrument,
-    SecuritiesTransaction, TransactionKind, to_yen, validate_account, validate_instrument,
-    verify_securities_records,
+    SecuritiesTransaction, TransactionKind, allowed_rate_kinds, calculate_disposal_tax,
+    disposal_rules, to_yen, validate_account, validate_instrument, verify_securities_records,
 };
 pub use source::SourceRef;
 pub use tax_year::TaxYear;
