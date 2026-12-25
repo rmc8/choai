@@ -9,6 +9,7 @@
 
 mod calculate;
 mod consumption;
+mod credits;
 mod deductions;
 mod foreign;
 mod portfolio;
@@ -27,6 +28,9 @@ pub use calculate::{calculate_income_tax, calculate_income_tax_with_securities};
 pub use consumption::{
     ConsumptionMethod, ConsumptionTaxInput, ConsumptionTaxResult, SimplifiedBusinessClass,
     SimplifiedSaleInput, calculate_consumption_tax,
+};
+pub use credits::{
+    HousingCategory, HousingLoanCreditInput, HousingLoanCreditResult, calculate_housing_loan_credit,
 };
 pub use foreign::calculate_foreign_tax_credit;
 pub use portfolio::dividend_credit;
