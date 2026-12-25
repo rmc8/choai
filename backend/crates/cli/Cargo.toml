@@ -16,7 +16,6 @@ choai-api = { path = "../api" }
 choai-core = { path = "../core" }
 choai-mcp = { path = "../mcp" }
 choai-store = { path = "../store" }
-getrandom = "0.3"
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread"] }
 

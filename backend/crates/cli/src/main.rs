@@ -427,81 +427,10 @@ fn run_mcp(args: &McpArgs) -> Result<ExitCode, CliError> {
     Ok(ExitCode::SUCCESS)
 }
 
-fn generate_token() -> Result<String, CliError> {
-    let mut bytes = [0u8; 32];
-    getrandom::fill(&mut bytes)
-        .map_err(|err| CliError::new(format!("乱数を取得できません: {err}")))?;
-    let mut token = String::with_capacity(64);
-    for byte in bytes {
-        let _ = write!(token, "{byte:02x}");
-    }
-    Ok(token)
-}
-
-#[cfg(unix)]
-fn write_new_token_file(path: &Path, token: &str) -> Result<(), CliError> {
-    use std::os::unix::fs::OpenOptionsExt as _;
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(path)
-        .map_err(|err| {
-            CliError::new(format!(
-                "トークンファイルを作成できません ({}): {err}",
-                path.display()
-            ))
-        })?;
-    file.write_all(token.as_bytes())
-        .and_then(|()| file.write_all(b"\n"))
-        .map_err(|err| CliError::new(format!("トークンを書き込めません: {err}")))
-}
-
-#[cfg(not(unix))]
-fn write_new_token_file(path: &Path, token: &str) -> Result<(), CliError> {
-    std::fs::write(path, format!("{token}\n")).map_err(|err| {
-        CliError::new(format!(
-            "トークンファイルを作成できません ({}): {err}",
-            path.display()
-        ))
-    })
-}
-
-fn load_or_create_token(path: &Path) -> Result<String, CliError> {
-    if path.exists() {
-        let raw = std::fs::read_to_string(path).map_err(|err| {
-            CliError::new(format!(
-                "トークンファイルを読めません ({}): {err}",
-                path.display()
-            ))
-        })?;
-        let token = raw.trim().to_owned();
-        if token.is_empty() {
-            return Err(CliError::new(format!(
-                "トークンファイルが空です: {}",
-                path.display()
-            )));
-        }
-        return Ok(token);
-    }
-    if let Some(parent) = path.parent()
-        && !parent.as_os_str().is_empty()
-        && !parent.is_dir()
-    {
-        return Err(CliError::new(format!(
-            "トークンファイルのディレクトリがありません: {}",
-            parent.display()
-        )));
-    }
-    let token = generate_token()?;
-    write_new_token_file(path, &token)?;
-    let mut stderr = io::stderr().lock();
-    let _ = writeln!(stderr, "トークンを生成しました: {}", path.display());
-    Ok(token)
-}
-
 fn run_serve(args: &ServeArgs) -> Result<ExitCode, CliError> {
-    let token = load_or_create_token(&args.token_file)?;
+    let token = choai_api::embedded::TokenFile::new(args.token_file.clone())
+        .load_or_create()
+        .map_err(|err| CliError::new(err.to_string()))?;
     let config =
         ApiConfig::new(token).map_err(|err| CliError::new(format!("トークンが不正です: {err}")))?;
     let db = open_db(&args.db)?;

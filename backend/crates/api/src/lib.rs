@@ -10,6 +10,7 @@
 mod auth;
 mod backup_handlers;
 pub mod dto;
+pub mod embedded;
 pub mod error;
 pub mod filing_dto;
 mod filing_handlers;

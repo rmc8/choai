@@ -7,13 +7,14 @@
 	import AppSidebar from '#lib/components/app-sidebar.svelte';
 	import * as Sidebar from '#lib/components/ui/sidebar';
 	import { Toaster } from '#lib/components/ui/sonner';
-	import { getToken, onUnauthorized } from '#lib/auth';
+	import { getToken, initDesktopToken, onUnauthorized } from '#lib/auth';
 
 	let { children } = $props();
 
 	const isSetup = $derived(page.url.pathname === '/setup');
 
 	onMount(() => {
+		initDesktopToken();
 		if (page.url.pathname !== '/setup' && getToken() === null) {
 			toast.error('認証が無効になりました。トークンを再入力してください');
 			void goto('/setup');

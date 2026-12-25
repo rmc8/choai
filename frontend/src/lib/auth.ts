@@ -1,6 +1,28 @@
 export const TOKEN_STORAGE_KEY = 'choai.token';
 export const UNAUTHORIZED_EVENT = 'choai:unauthorized';
 
+/** Tauri デスクトップの初期化スクリプトがブリッジを注入しているか。 */
+export function isDesktop(): boolean {
+	if (typeof window === 'undefined') return false;
+	return window.__CHOAI_DESKTOP__ !== undefined;
+}
+
+/**
+ * デスクトップ起動時に注入されたトークンを保存し、ブリッジを消す。
+ * トークンが注入されていれば true。ブラウザ配信では常に false。
+ */
+export function initDesktopToken(): boolean {
+	if (typeof window === 'undefined') return false;
+	const bridge = window.__CHOAI_DESKTOP__;
+	if (bridge === undefined) return false;
+	delete window.__CHOAI_DESKTOP__;
+	if (typeof bridge.token !== 'string') return false;
+	const token = bridge.token.trim();
+	if (token === '') return false;
+	setToken(token);
+	return true;
+}
+
 /** 保存済みトークンを返す。無い・読めないときは null。 */
 export function getToken(): string | null {
 	try {
