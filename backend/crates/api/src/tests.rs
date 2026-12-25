@@ -19,6 +19,7 @@ mod imports;
 mod securities;
 mod static_site;
 mod tax;
+mod tax_extra;
 
 use std::sync::Arc;
 

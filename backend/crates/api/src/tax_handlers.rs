@@ -3,14 +3,19 @@
 use axum::Json;
 use axum::extract::rejection::JsonRejection;
 use choai_core::tax::{
-    ForeignTaxCreditInput, calculate_foreign_tax_credit, calculate_income_tax,
-    calculate_income_tax_with_securities,
+    ForeignTaxCreditInput, calculate_consumption_tax, calculate_foreign_tax_credit,
+    calculate_income_tax, calculate_income_tax_with_securities, calculate_resident_tax,
+    estimate_furusato_limit,
 };
 
 use crate::error::ApiError;
 use crate::handlers::json_body;
 use crate::tax_dto::{
     ForeignTaxCreditRequest, ForeignTaxCreditResultDto, IncomeTaxRequest, IncomeTaxResultDto,
+};
+use crate::tax_extra_dto::{
+    ConsumptionTaxRequest, ConsumptionTaxResultDto, FurusatoLimitResultDto, ResidentTaxRequest,
+    ResidentTaxResultDto,
 };
 
 /// 所得税・復興特別所得税・申告納税額を計算する。
@@ -46,5 +51,32 @@ pub(crate) async fn calculate_foreign_credit(
         carryovers: &core.carryovers,
     };
     let result = calculate_foreign_tax_credit(&input)?;
+    Ok(Json(result.into()))
+}
+
+/// 消費税・地方消費税を計算する。
+pub(crate) async fn calculate_consumption(
+    payload: Result<Json<ConsumptionTaxRequest>, JsonRejection>,
+) -> Result<Json<ConsumptionTaxResultDto>, ApiError> {
+    let input = json_body(payload)?.into_core()?;
+    let result = calculate_consumption_tax(&input)?;
+    Ok(Json(result.into()))
+}
+
+/// 個人住民税・ふるさと納税控除を計算する。
+pub(crate) async fn calculate_resident(
+    payload: Result<Json<ResidentTaxRequest>, JsonRejection>,
+) -> Result<Json<ResidentTaxResultDto>, ApiError> {
+    let input = json_body(payload)?.into_core()?;
+    let result = calculate_resident_tax(&input)?;
+    Ok(Json(result.into()))
+}
+
+/// ふるさと納税の控除上限額（推定）を返す。
+pub(crate) async fn furusato_limit(
+    payload: Result<Json<ResidentTaxRequest>, JsonRejection>,
+) -> Result<Json<FurusatoLimitResultDto>, ApiError> {
+    let input = json_body(payload)?.into_core()?;
+    let result = estimate_furusato_limit(&input)?;
     Ok(Json(result.into()))
 }

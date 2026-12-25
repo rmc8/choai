@@ -23,6 +23,7 @@ pub mod securities_dto;
 mod securities_handlers;
 mod static_site;
 pub mod tax_dto;
+pub mod tax_extra_dto;
 mod tax_handlers;
 #[cfg(test)]
 mod tests;
@@ -230,6 +231,12 @@ fn ledger_routes() -> Router<ApiState> {
             "/v1/tax/foreign-credit",
             post(tax_handlers::calculate_foreign_credit),
         )
+        .route(
+            "/v1/tax/consumption",
+            post(tax_handlers::calculate_consumption),
+        )
+        .route("/v1/tax/resident", post(tax_handlers::calculate_resident))
+        .route("/v1/tax/furusato-limit", post(tax_handlers::furusato_limit))
 }
 
 fn securities_routes() -> Router<ApiState> {
