@@ -11,15 +11,19 @@
 	import TaxResultTable from '#lib/components/tax/tax-result-table.svelte';
 	import TaxResultEvidence from '#lib/components/tax/tax-result-evidence.svelte';
 	import ForeignCreditDetail from '#lib/components/tax/foreign-credit-detail.svelte';
+	import FilingMappingView from '#lib/components/filing/filing-mapping.svelte';
 	import { errorMessage } from '#lib/api/errors';
+	import { mapFiling } from '#lib/api/filing';
 	import { listForeignTaxCarryovers } from '#lib/api/securities';
 	import { calculateIncomeTax } from '#lib/api/tax';
 	import type {
 		BlueDeduction,
+		FilingMapping,
+		IncomeTaxRequest,
 		IncomeTaxResult,
 		LocalTaxResidence,
 		MedicalMethod,
-		SecuritiesTaxSummary
+		SecuritiesTaxRequest
 	} from '#lib/api/types';
 	import {
 		BLUE_DEDUCTION_OPTIONS,
@@ -31,19 +35,22 @@
 		hasForeignCredit,
 		incomeEvidence,
 		securitiesTaxHandoff,
-		type IncomeDraft
+		type IncomeDraft,
+		type SecuritiesTaxHandoff
 	} from '#lib/tax';
 	import { formatYen } from '#lib/format';
 
 	let { initialYear }: { initialYear: number } = $props();
 
-	let handoff = $state<SecuritiesTaxSummary | null>(untrack(() => getSecuritiesTaxHandoff()));
-	let taxYear = $state(untrack(() => String(getSecuritiesTaxHandoff()?.tax_year ?? initialYear)));
+	let handoff = $state<SecuritiesTaxHandoff | null>(untrack(() => getSecuritiesTaxHandoff()));
+	let taxYear = $state(
+		untrack(() => String(getSecuritiesTaxHandoff()?.summary.tax_year ?? initialYear))
+	);
 
 	$effect(() => {
 		return securitiesTaxHandoff.subscribe((value) => {
 			handoff = value;
-			if (value !== null) taxYear = String(value.tax_year);
+			if (value !== null) taxYear = String(value.summary.tax_year);
 		});
 	});
 	let salaryRevenue = $state('');
@@ -75,6 +82,10 @@
 	let localTaxResidence = $state<LocalTaxResidence>('non_designated_city');
 
 	let result = $state<IncomeTaxResult | null>(null);
+	let lastIncomeRequest = $state<IncomeTaxRequest | null>(null);
+	let lastSecuritiesRequest = $state<SecuritiesTaxRequest | null>(null);
+	let filingMapping = $state<FilingMapping | null>(null);
+	let filingPending = $state(false);
 	let error = $state<string | null>(null);
 	let pending = $state(false);
 
@@ -139,14 +150,19 @@
 		}
 		pending = true;
 		error = null;
+		filingMapping = null;
 		try {
 			if (handoff === null) {
-				result = await calculateIncomeTax(base.input);
+				const calculated = await calculateIncomeTax(base.input);
+				result = calculated;
+				lastIncomeRequest = base.input;
+				lastSecuritiesRequest = null;
 				return;
 			}
+			const currentHandoff = handoff;
 			const foreignTaxCarryovers = await listForeignTaxCarryovers();
 			const built = buildIncomeTaxRequest(draft, {
-				securities: handoff,
+				securities: currentHandoff.summary,
 				foreignTax: {
 					rsu_foreign_income: rsuForeignIncome,
 					rsu_foreign_tax_paid: rsuForeignTaxPaid,
@@ -158,11 +174,30 @@
 				error = built.message;
 				return;
 			}
-			result = await calculateIncomeTax(built.input);
+			const calculated = await calculateIncomeTax(built.input);
+			result = calculated;
+			lastIncomeRequest = built.input;
+			lastSecuritiesRequest = currentHandoff.request;
 		} catch (cause) {
 			error = errorMessage(cause);
 		} finally {
 			pending = false;
+		}
+	}
+
+	async function assignToFiling(): Promise<void> {
+		if (filingPending || lastIncomeRequest === null) return;
+		filingPending = true;
+		error = null;
+		try {
+			filingMapping = await mapFiling({
+				income: lastIncomeRequest,
+				securities: lastSecuritiesRequest
+			});
+		} catch (cause) {
+			error = errorMessage(cause);
+		} finally {
+			filingPending = false;
 		}
 	}
 
@@ -250,19 +285,20 @@
 
 	const handoffItems = $derived.by(() => {
 		if (handoff === null) return [];
+		const summary = handoff.summary;
 		const general =
-			handoff.general_dividends.domestic_stock +
-			handoff.general_dividends.fund_distribution +
-			handoff.general_dividends.foreign;
+			summary.general_dividends.domestic_stock +
+			summary.general_dividends.fund_distribution +
+			summary.general_dividends.foreign;
 		return [
-			{ label: 'RSU 給与算入額', value: handoff.rsu_salary_revenue },
+			{ label: 'RSU 給与算入額', value: summary.rsu_salary_revenue },
 			{ label: '総合課税の配当所得', value: general },
-			{ label: '申告分離課税の譲渡所得等', value: handoff.separate_listed_gain_after },
-			{ label: '申告分離課税の配当所得等', value: handoff.separate_dividend_after },
-			{ label: '申告分離課税の利子所得等', value: handoff.separate_interest_after },
-			{ label: '源泉徴収税額', value: handoff.reported_withholding_tax },
-			{ label: '外国源泉税額', value: handoff.foreign_tax_paid },
-			{ label: '国外所得金額', value: handoff.foreign_source_income }
+			{ label: '申告分離課税の譲渡所得等', value: summary.separate_listed_gain_after },
+			{ label: '申告分離課税の配当所得等', value: summary.separate_dividend_after },
+			{ label: '申告分離課税の利子所得等', value: summary.separate_interest_after },
+			{ label: '源泉徴収税額', value: summary.reported_withholding_tax },
+			{ label: '外国源泉税額', value: summary.foreign_tax_paid },
+			{ label: '国外所得金額', value: summary.foreign_source_income }
 		];
 	});
 </script>
@@ -281,7 +317,7 @@
 					<div class="flex flex-wrap items-start justify-between gap-4">
 						<div class="flex flex-col gap-1">
 							<h2 class="text-sm font-medium">
-								証券台帳の計算結果を引き継ぎ中（{handoff.tax_year} 年分）
+								証券台帳の計算結果を引き継ぎ中（{handoff.summary.tax_year} 年分）
 							</h2>
 							<p class="text-muted-foreground text-sm">
 								証券税の計算結果を所得税計算へ渡します（入力は保存しません）
@@ -683,10 +719,23 @@
 </Card.Root>
 
 {#if result !== null && evidence !== null}
-	<Card.Root>
-		<Card.Header>
-			<Card.Title class="font-serif text-lg font-semibold">{result.rules_label} 所得税の計算結果</Card.Title>
-			<Card.Description>所得税・復興特別所得税と申告納税額（入力は保存していません）</Card.Description>
+	<Card.Root class="min-w-0">
+		<Card.Header class="flex flex-row flex-wrap items-start justify-between gap-4">
+			<div class="flex flex-col gap-1">
+				<Card.Title class="font-serif text-lg font-semibold">{result.rules_label} 所得税の計算結果</Card.Title>
+				<Card.Description>所得税・復興特別所得税と申告納税額（入力は保存していません）</Card.Description>
+			</div>
+			<Button
+				type="button"
+				variant="outline"
+				disabled={filingPending || lastIncomeRequest === null}
+				onclick={() => void assignToFiling()}
+			>
+				{#if filingPending}
+					<Spinner data-icon="inline-start" />
+				{/if}
+				申告書の欄へ割り当てる
+			</Button>
 		</Card.Header>
 		<Card.Content class="flex flex-col gap-6">
 			<div class="flex flex-col gap-1">
@@ -720,4 +769,8 @@
 			/>
 		</Card.Content>
 	</Card.Root>
+{/if}
+
+{#if filingMapping !== null}
+	<FilingMappingView mapping={filingMapping} />
 {/if}

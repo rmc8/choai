@@ -461,10 +461,16 @@ describe('所得税計算への証券の引き継ぎ', () => {
 	});
 
 	it('引き継ぎは設定・取得・解除できる', () => {
+		const request = {
+			tax_year: 2025,
+			reporting: [],
+			dividend_taxation: [],
+			dividend_method: 'separate' as const
+		};
 		clearSecuritiesTaxHandoff();
 		expect(getSecuritiesTaxHandoff()).toBeNull();
-		setSecuritiesTaxHandoff(summary);
-		expect(getSecuritiesTaxHandoff()).toBe(summary);
+		setSecuritiesTaxHandoff(summary, request);
+		expect(getSecuritiesTaxHandoff()).toEqual({ summary, request });
 		clearSecuritiesTaxHandoff();
 		expect(getSecuritiesTaxHandoff()).toBeNull();
 	});

@@ -199,3 +199,76 @@ test('証券タブで証券税を計算し所得税へ引き継ぎ、リロー�
 		await page.request.delete(`/v1/securities/instruments/${instrument.id}`, { headers });
 	}
 });
+
+test('所得税タブから申告書の欄へ割り当て、証券引き継ぎ時は第三表も表示される', async ({
+	page
+}) => {
+	await connect(page);
+	const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+	const accountResponse = await page.request.post('/v1/securities/accounts', {
+		headers,
+		data: { name: '特定口座（申告書E2E）', broker: 'SBI証券', kind: 'specified_withholding' }
+	});
+	expect(accountResponse.status()).toBe(201);
+	const account = (await accountResponse.json()) as { id: number };
+	const instrumentResponse = await page.request.post('/v1/securities/instruments', {
+		headers,
+		data: {
+			symbol: 'E2EF',
+			name: 'E2E 外国株式',
+			kind: 'foreign_listed_stock',
+			currency: 'USD'
+		}
+	});
+	expect(instrumentResponse.status()).toBe(201);
+	const instrument = (await instrumentResponse.json()) as { id: number };
+	const incomeResponse = await page.request.post('/v1/securities/income', {
+		headers,
+		data: {
+			account_id: account.id,
+			instrument_id: instrument.id,
+			kind: 'dividend',
+			paid_on: '2025-03-15',
+			gross_amount: 2500,
+			foreign_tax: 375,
+			fx: {
+				rate_date: '2025-03-15',
+				kind: 'ttm',
+				source: 'mufg-ttm',
+				numerator: 14950,
+				denominator: 100,
+				rounding: 'floor'
+			},
+			withholding_tax: 0
+		}
+	});
+	expect(incomeResponse.status()).toBe(201);
+	const income = (await incomeResponse.json()) as { id: number };
+
+	try {
+		await page.goto('/tax?tab=securities');
+		const securitiesForm = page.locator('form:visible');
+		await securitiesForm.getByRole('button', { name: '計算する' }).click();
+		await expect(page.getByText('2025 年分 証券税の計算結果')).toBeVisible();
+		await page.getByRole('button', { name: '所得税の計算へ引き継ぐ' }).click();
+		await expect(page).toHaveURL('/tax?tab=income&year=2025');
+
+		const incomeForm = page.locator('form:visible');
+		await incomeForm.locator('#income-salary-revenue').fill('5000000');
+		await incomeForm.getByRole('button', { name: '計算する' }).click();
+		await expect(page.getByText('所得税の計算結果')).toBeVisible();
+
+		await page.getByRole('button', { name: '申告書の欄へ割り当てる' }).click();
+		await expect(page.getByText('2025 年分 申告書の欄の割り当て')).toBeVisible();
+		await expect(page.getByRole('heading', { name: '第一表', exact: true })).toBeVisible();
+		await expect(page.getByRole('heading', { name: '第三表', exact: true })).toBeVisible();
+
+		// 再計算したらマッピング結果をクリアする
+		await incomeForm.getByRole('button', { name: '計算する' }).click();
+		await expect(page.getByText('2025 年分 申告書の欄の割り当て')).toHaveCount(0);
+	} finally {
+		await page.request.delete(`/v1/securities/income/${income.id}`, { headers });
+		await page.request.delete(`/v1/securities/accounts/${account.id}`, { headers });
+		await page.request.delete(`/v1/securities/instruments/${instrument.id}`, { headers });
+	}
+});

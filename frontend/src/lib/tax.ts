@@ -354,14 +354,22 @@ export function dividendRowLabel(
 	return row.general ? '総合課税' : '申告分離課税';
 }
 
-/** 証券タブの結果から所得税タブへ引き継ぐサマリー（プロセス内のみ・リロードで消える）。 */
-export const securitiesTaxHandoff = writable<SecuritiesTaxSummary | null>(null);
-
-export function setSecuritiesTaxHandoff(summary: SecuritiesTaxSummary): void {
-	securitiesTaxHandoff.set(summary);
+/** 証券タブの結果から所得税タブへ引き継ぐ情報（プロセス内のみ・リロードで消える）。 */
+export interface SecuritiesTaxHandoff {
+	summary: SecuritiesTaxSummary;
+	request: SecuritiesTaxRequest;
 }
 
-export function getSecuritiesTaxHandoff(): SecuritiesTaxSummary | null {
+export const securitiesTaxHandoff = writable<SecuritiesTaxHandoff | null>(null);
+
+export function setSecuritiesTaxHandoff(
+	summary: SecuritiesTaxSummary,
+	request: SecuritiesTaxRequest
+): void {
+	securitiesTaxHandoff.set({ summary, request });
+}
+
+export function getSecuritiesTaxHandoff(): SecuritiesTaxHandoff | null {
 	return get(securitiesTaxHandoff);
 }
 

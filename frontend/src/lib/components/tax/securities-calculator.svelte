@@ -18,6 +18,7 @@
 		DividendTaxationMethod,
 		SecuritiesAccount,
 		SecuritiesInstrument,
+		SecuritiesTaxRequest,
 		SecuritiesTaxResult
 	} from '#lib/api/types';
 	import {
@@ -56,6 +57,7 @@
 	);
 	let dividendMethod = $state<DividendTaxationMethod>('separate');
 	let result = $state<SecuritiesTaxResult | null>(null);
+	let lastRequest = $state<SecuritiesTaxRequest | null>(null);
 	let error = $state<string | null>(null);
 	let pending = $state(false);
 
@@ -94,6 +96,7 @@
 		error = null;
 		try {
 			result = await calculateSecuritiesTax(built.input);
+			lastRequest = built.input;
 		} catch (cause) {
 			error = errorMessage(cause);
 		} finally {
@@ -102,8 +105,8 @@
 	}
 
 	function handoffToIncome(): void {
-		if (result === null) return;
-		setSecuritiesTaxHandoff(result.securities_summary);
+		if (result === null || lastRequest === null) return;
+		setSecuritiesTaxHandoff(result.securities_summary, lastRequest);
 		void goto(`/tax?tab=income&year=${result.tax_year}`);
 	}
 

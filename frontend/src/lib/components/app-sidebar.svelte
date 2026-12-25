@@ -7,7 +7,9 @@
 	import ListTreeIcon from '@lucide/svelte/icons/list-tree';
 	import ChartColumnIcon from '@lucide/svelte/icons/chart-column';
 	import ChartLineIcon from '@lucide/svelte/icons/chart-line';
+	import ArrowLeftRightIcon from '@lucide/svelte/icons/arrow-left-right';
 	import CalculatorIcon from '@lucide/svelte/icons/calculator';
+	import DatabaseIcon from '@lucide/svelte/icons/database';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 
 	const pathname = $derived(page.url.pathname);
@@ -100,6 +102,16 @@
 						{/snippet}
 					</Sidebar.MenuButton>
 				</Sidebar.MenuItem>
+				<Sidebar.MenuItem>
+					<Sidebar.MenuButton isActive={isActive('/fx')} tooltipContent="為替レート">
+						{#snippet child({ props })}
+							<a href="/fx" {...props}>
+								<ArrowLeftRightIcon />
+								<span>為替レート</span>
+							</a>
+						{/snippet}
+					</Sidebar.MenuButton>
+				</Sidebar.MenuItem>
 			</Sidebar.Menu>
 		</Sidebar.GroupContent>
 	</Sidebar.Group>
@@ -113,6 +125,23 @@
 							<a href="/tax" {...props}>
 								<CalculatorIcon />
 								<span>税額計算</span>
+							</a>
+						{/snippet}
+					</Sidebar.MenuButton>
+				</Sidebar.MenuItem>
+			</Sidebar.Menu>
+		</Sidebar.GroupContent>
+	</Sidebar.Group>
+	<Sidebar.Group>
+		<Sidebar.GroupLabel class="text-muted-foreground h-8 px-2 text-xs font-normal">データ</Sidebar.GroupLabel>
+		<Sidebar.GroupContent>
+			<Sidebar.Menu>
+				<Sidebar.MenuItem>
+					<Sidebar.MenuButton isActive={isActive('/data')} tooltipContent="データ管理">
+						{#snippet child({ props })}
+							<a href="/data" {...props}>
+								<DatabaseIcon />
+								<span>データ管理</span>
 							</a>
 						{/snippet}
 					</Sidebar.MenuButton>

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiRequest, toQuery } from '#lib/api/client';
+import { apiRequest, apiText, toQuery } from '#lib/api/client';
 import { ApiError, parseErrorBody } from '#lib/api/errors';
 import { clearToken, getToken, setToken, TOKEN_STORAGE_KEY } from '#lib/auth';
 
@@ -128,6 +128,49 @@ describe('apiRequest', () => {
 	it('通信失敗はユーザー向けメッセージの Error にする', async () => {
 		vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
 		await expect(apiRequest('/fiscal-years')).rejects.toThrow('API に接続できません');
+	});
+});
+
+describe('apiText', () => {
+	beforeEach(() => {
+		vi.stubGlobal('localStorage', memoryStorage());
+		setToken('t'.repeat(40));
+	});
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('Bearer を付けて生テキストをそのまま返す', async () => {
+		const csv = 'code,name\n1000,現金\n';
+		const fetchMock = vi.fn(async () => new Response(csv, { status: 200 }));
+		vi.stubGlobal('fetch', fetchMock);
+		await expect(apiText('/export/csv?table=accounts')).resolves.toBe(csv);
+		const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+		expect(url).toBe('/v1/export/csv?table=accounts');
+		expect((init.headers as Record<string, string>)['Authorization']).toBe(`Bearer ${'t'.repeat(40)}`);
+	});
+
+	it('エラー時は封筒を ApiError にし、非 JSON は既定文言', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(
+				async () =>
+					new Response(JSON.stringify({ error: { code: 'invalid_request', message: 'table が不正です' } }), {
+						status: 400
+					})
+			)
+		);
+		await expect(apiText('/export/csv?table=bad')).rejects.toMatchObject({
+			name: 'ApiError',
+			status: 400,
+			message: 'table が不正です'
+		});
+		vi.stubGlobal('fetch', vi.fn(async () => new Response('boom', { status: 500 })));
+		await expect(apiText('/export/json')).rejects.toMatchObject({
+			name: 'ApiError',
+			status: 500,
+			message: '通信に失敗しました（HTTP 500）'
+		});
 	});
 });
 

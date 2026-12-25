@@ -615,3 +615,189 @@ export interface SecuritiesTaxResult {
 	disclaimer: string;
 	securities_summary: SecuritiesTaxSummary;
 }
+
+// ---- 為替レート（/v1/fx） ----
+
+export type RateOrigin = 'bank_public' | 'official' | 'manual' | 'csv';
+
+export interface FxRate {
+	rate_date: string;
+	base: Currency;
+	quote: Currency;
+	kind: RateKind;
+	numerator: number;
+	denominator: number;
+	source: string;
+	origin: RateOrigin;
+	acquired_on: string;
+	verified_on: string | null;
+}
+
+export interface NewFxRate {
+	rate_date: string;
+	base: Currency;
+	quote: Currency;
+	kind: RateKind;
+	numerator: number;
+	denominator: number;
+	source: string;
+	origin: RateOrigin;
+	acquired_on: string;
+	verified_on?: string;
+}
+
+export interface RateLookup {
+	rate: FxRate;
+	requested_date: string;
+	used_date: string;
+	shifted: boolean;
+}
+
+export interface ConvertFxRequest {
+	amount_minor: number;
+	currency: 'USD';
+	date: string;
+	kind: RateKind;
+	source: string;
+	rounding: FxRounding;
+}
+
+export interface ConvertFxResult {
+	lookup: RateLookup;
+	yen: number;
+}
+
+// ---- 申告書欄マッピング（/v1/filing/mapping） ----
+
+export type FilingForm = 'first' | 'third' | 'listed_loss_supplementary';
+
+export interface FilingField {
+	form: FilingForm;
+	field: string;
+	label: string;
+	amount: number;
+}
+
+export interface FilingMapping {
+	tax_year: number;
+	fields: FilingField[];
+	requires_supplementary: boolean;
+	attachments: string[];
+	notes: string[];
+	sources: SourceRef[];
+	disclaimer: string;
+}
+
+export interface FilingMappingRequest {
+	income: IncomeTaxRequest;
+	securities: SecuritiesTaxRequest | null;
+}
+
+// ---- CSV 取込（/v1/import） ----
+
+export type SourceKind = 'bank_csv' | 'card_csv';
+
+export type CsvEncoding = 'utf8' | 'shift_jis';
+
+export type ColumnRef = string | number;
+
+export type AmountLayout =
+	| { layout: 'signed'; column: ColumnRef }
+	| { layout: 'withdrawal_deposit'; withdrawal: ColumnRef; deposit: ColumnRef };
+
+export interface CsvImportProfile {
+	source: string;
+	kind: SourceKind;
+	base_account: string;
+	base_side_for_positive: Side;
+	positive_counter_account: string;
+	negative_counter_account: string;
+	positive_tax_category: TaxCategory;
+	negative_tax_category: TaxCategory;
+	date_column: ColumnRef;
+	amount: AmountLayout;
+	description_column: ColumnRef;
+	counterparty_column: ColumnRef | null;
+	header_rows: number;
+	footer_rows: number;
+}
+
+export interface ImportCsvRequest {
+	profile: CsvImportProfile;
+	file_name?: string;
+	content_base64: string;
+}
+
+export interface ImportSummary {
+	new: number;
+	duplicate_existing: number;
+	duplicate_in_file: number;
+	invalid: number;
+}
+
+export type ImportCandidateStatus =
+	| { kind: 'new' }
+	| { kind: 'duplicate_existing'; journal_id: number }
+	| { kind: 'duplicate_in_file' }
+	| { kind: 'invalid'; message: string };
+
+export interface PendingJournal {
+	date: string;
+	description: string;
+	counterparty: string | null;
+	source: string;
+	lines: JournalLine[];
+}
+
+export interface ImportCandidate {
+	row_number: number;
+	date: string | null;
+	amount: number | null;
+	description: string | null;
+	counterparty: string | null;
+	content_hash: string | null;
+	journal: PendingJournal | null;
+	status: ImportCandidateStatus;
+}
+
+export interface ImportPreview {
+	source: string;
+	kind: SourceKind;
+	file_name: string | null;
+	file_sha256: string;
+	encoding: CsvEncoding;
+	rows_total: number;
+	summary: ImportSummary;
+	candidates: ImportCandidate[];
+}
+
+export interface ImportApplyResult {
+	import_id: number;
+	preview: ImportPreview;
+	journal_ids: number[];
+	rows_imported: number;
+	rows_duplicate: number;
+}
+
+export interface ImportSource {
+	id: number;
+	source: string;
+	kind: SourceKind;
+	file_name: string | null;
+	file_sha256: string;
+	imported_at: string;
+	rows_total: number;
+	rows_imported: number;
+	rows_duplicate: number;
+}
+
+export interface ImportRowError {
+	row_number: number;
+	message: string;
+}
+
+// ---- バックアップ（/v1/backup） ----
+
+export interface BackupCreated {
+	path: string;
+}
