@@ -145,4 +145,13 @@ pub enum StoreError {
     /// 外国税額控除の繰越残高が見つからない。
     #[error("外国税額控除の繰越残高が見つかりません: {0}")]
     ForeignTaxCarryoverNotFound(i32),
+    /// 同じファイル（`SHA-256`）が既に取り込まれている。
+    #[error("このファイルは既に取り込まれています: {0}")]
+    ImportAlreadyImported(String),
+    /// 不正な行が 1 行以上あり、取込を拒否した。
+    #[error("取り込めない行が {} 行あります", .0.len())]
+    ImportHasInvalidRows(Vec<choai_core::ImportRowError>),
+    /// `imports` の検証・解析エラー。
+    #[error(transparent)]
+    Imports(#[from] choai_core::ImportsError),
 }

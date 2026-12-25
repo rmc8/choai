@@ -13,9 +13,11 @@ mod db;
 mod error;
 mod export;
 pub mod fx;
+pub mod imports;
 pub mod ledger;
 mod migrations;
 pub mod securities;
+pub use imports::{ImportApplyResult, ImportSourceRecord};
 
 pub use audit::{AuditAction, AuditLogRow, NewAuditEntry, append_journal_audit};
 pub use backup::{

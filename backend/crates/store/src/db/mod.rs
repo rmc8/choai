@@ -16,6 +16,7 @@ use crate::backup;
 use crate::error::StoreError;
 use crate::export;
 use crate::fx::{ImportMeta, ImportSummary};
+use crate::imports::{ImportApplyResult, ImportSourceRecord};
 use crate::migrations;
 
 #[derive(Clone, Copy)]
@@ -181,6 +182,63 @@ impl Db {
     ) -> Result<ImportSummary, StoreError> {
         let mut guard = self.lock()?;
         crate::fx::import_rates_csv(&mut guard, csv, meta)
+    }
+
+    /// 銀行・カード CSV を取り込む前のプレビューを返す。
+    ///
+    /// 既存仕訳の `content_hash` とファイルの `SHA-256` を DB から読み、候補の重複・不正を判定する。
+    ///
+    /// # Errors
+    ///
+    /// 同じファイルが取込済み（[`StoreError::ImportAlreadyImported`]）、プロファイル・CSV の不正
+    /// （[`StoreError::Imports`]）、`SQLite` のエラー。
+    pub fn preview_csv_import(
+        &self,
+        profile: &choai_core::CsvImportProfile,
+        file_name: Option<&str>,
+        bytes: &[u8],
+    ) -> Result<choai_core::ImportPreview, StoreError> {
+        self.with_conn(|conn| crate::imports::preview_csv_import(conn, profile, file_name, bytes))
+    }
+
+    /// 銀行・カード CSV を 1 トランザクションで取り込む。
+    ///
+    /// 不正行が 1 行でもあれば全体をロールバックする。重複行はスキップし、新規行だけを
+    /// 仕訳として登録して `import_sources` に履歴を残す。
+    ///
+    /// # Errors
+    ///
+    /// 同じファイルが取込済み、不正行あり（[`StoreError::ImportHasInvalidRows`]）、
+    /// プロファイル・CSV の不正、仕訳の検証・科目・会計年度のエラー、`SQLite` のエラー。
+    pub fn apply_csv_import(
+        &self,
+        profile: &choai_core::CsvImportProfile,
+        file_name: Option<&str>,
+        bytes: &[u8],
+    ) -> Result<ImportApplyResult, StoreError> {
+        let mut guard = self.lock()?;
+        let tx = guard.transaction()?;
+        let result = crate::imports::apply_csv_import(&tx, profile, file_name, bytes)?;
+        tx.commit()?;
+        Ok(result)
+    }
+
+    /// 取込履歴を ID 昇順で返す。
+    ///
+    /// # Errors
+    ///
+    /// クエリまたは保存値の変換に失敗した場合。
+    pub fn list_import_sources(&self) -> Result<Vec<ImportSourceRecord>, StoreError> {
+        self.with_conn(crate::imports::list_import_sources)
+    }
+
+    /// 取込履歴を ID で取得する。
+    ///
+    /// # Errors
+    ///
+    /// クエリまたは保存値の変換に失敗した場合。
+    pub fn get_import_source(&self, id: i64) -> Result<Option<ImportSourceRecord>, StoreError> {
+        self.with_conn(|conn| crate::imports::get_import_source(conn, id))
     }
 
     /// 会計年度を作る（状態は `open`）。

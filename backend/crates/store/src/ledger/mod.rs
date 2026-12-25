@@ -21,6 +21,7 @@ pub use assets::{
 pub use fiscal_years::{
     create_fiscal_year, get_fiscal_year, list_fiscal_years, set_fiscal_year_status,
 };
+pub(crate) use journals::insert_journal_tx;
 pub use journals::{create_journal, delete_journal, get_journal, list_journals, update_journal};
 pub use opening::{list_opening_balances, set_opening_balances};
 pub use reports::{balance_sheet, general_ledger, journal_book, profit_and_loss, trial_balance};
