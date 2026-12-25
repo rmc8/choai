@@ -136,12 +136,15 @@ pub fn calculate_income_tax_with_securities(
     let (marginal_rate_percent, comprehensive_income_tax) =
         comprehensive_tax(rules, taxable_income)?;
 
-    let separate_raw = securities
-        .separate_listed_gain_after
-        .checked_add(securities.separate_dividend_after)?
+    let separate_dividend_raw = securities
+        .separate_dividend_after
         .checked_add(securities.separate_interest_after)?;
-    let separate_taxable_base = floor_to(separate_raw.max(Yen::ZERO), 1_000)?;
-    let separate_income_tax = mul_div_floor(separate_taxable_base, 15, 100)?;
+    let separate_listed_base =
+        floor_to(securities.separate_listed_gain_after.max(Yen::ZERO), 1_000)?;
+    let separate_dividend_base = floor_to(separate_dividend_raw.max(Yen::ZERO), 1_000)?;
+    let separate_taxable_base = separate_listed_base.checked_add(separate_dividend_base)?;
+    let separate_income_tax = mul_div_floor(separate_listed_base, 15, 100)?
+        .checked_add(mul_div_floor(separate_dividend_base, 15, 100)?)?;
 
     let calculated_tax = comprehensive_income_tax.checked_add(separate_income_tax)?;
     let credit = dividend_credit(taxable_income, separate_taxable_base, general_dividends)?;

@@ -548,17 +548,25 @@ proptest! {
         prop_assert!(result.interest_income_after.as_i64() >= 0);
         prop_assert_eq!(result.taxable_base.as_i64() % 1_000, 0);
         prop_assert!(result.taxable_base.as_i64() >= 0);
+        let listed_base = floor_to(result.listed_gain_after, 1_000).unwrap();
+        let dividend_base = floor_to(
+            result
+                .dividend_income_after
+                .checked_add(result.interest_income_after)
+                .unwrap(),
+            1_000,
+        )
+        .unwrap();
         prop_assert_eq!(
             result.taxable_base,
-            floor_to(
-                Yen::new(
-                    result.listed_gain_after.as_i64()
-                        + result.dividend_income_after.as_i64()
-                        + result.interest_income_after.as_i64()
-                ),
-                1_000
-            )
-            .unwrap()
+            listed_base.checked_add(dividend_base).unwrap()
+        );
+        prop_assert_eq!(
+            result.income_tax,
+            mul_div_floor(listed_base, 15, 100)
+                .unwrap()
+                .checked_add(mul_div_floor(dividend_base, 15, 100).unwrap())
+                .unwrap()
         );
         prop_assert!(result.income_tax.as_i64() >= 0);
         prop_assert!(result.reconstruction_tax.as_i64() >= 0);

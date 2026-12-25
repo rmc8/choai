@@ -215,12 +215,20 @@ pub struct ListedSecuritiesTaxResult {
     pub carryover_used: Vec<CarryoverUsed>,
     /// 翌年へ引き継ぐ繰越損失の残高（年昇順。失効分は含まない）。
     pub carryover_out: Vec<CarryoverLoss>,
+    /// 損益通算後・繰越控除前の申告対象の譲渡所得等の金額（円。負なら本年の譲渡損失の残）。
+    pub listed_gain_after_offset: Yen,
+    /// 損益通算後・繰越控除前の配当所得等＋利子所得の金額（円）。
+    pub dividend_income_after_offset: Yen,
     /// 損益通算・繰越控除後の申告対象の譲渡所得等の金額（円）。
     pub listed_gain_after: Yen,
     /// 同後の配当所得等の金額（円）。
     pub dividend_income_after: Yen,
     /// 同後の利子所得の金額（円）。
     pub interest_income_after: Yen,
+    /// 前年以前の繰越損失のうち譲渡所得等から控除した額（円）。
+    pub carryover_used_on_listed_gain: Yen,
+    /// 前年以前の繰越損失のうち配当等・利子所得から控除した額（円）。
+    pub carryover_used_on_dividends: Yen,
     /// 課税標準（1,000 円未満切捨て。円）。
     pub taxable_base: Yen,
     /// 所得税（課税標準 × 15%）。
@@ -306,9 +314,13 @@ pub fn calculate_listed_securities_tax(
         disposal_loss_used_against_dividends: flow.disposal_loss_used,
         carryover_used: flow.carryover_used,
         carryover_out: flow.carryover_out,
+        listed_gain_after_offset: flow.listed_gain_after_offset,
+        dividend_income_after_offset: flow.dividend_income_after_offset,
         listed_gain_after: flow.listed_gain_after,
         dividend_income_after: flow.dividend_income_after,
         interest_income_after: flow.interest_income_after,
+        carryover_used_on_listed_gain: flow.carryover_used_on_listed_gain,
+        carryover_used_on_dividends: flow.carryover_used_on_dividends,
         taxable_base: taxes.taxable_base,
         income_tax: taxes.income_tax,
         reconstruction_tax: taxes.reconstruction_tax,
@@ -651,9 +663,13 @@ struct OffsetFlow {
     disposal_loss_used: Yen,
     carryover_used: Vec<CarryoverUsed>,
     carryover_out: Vec<CarryoverLoss>,
+    listed_gain_after_offset: Yen,
+    dividend_income_after_offset: Yen,
     listed_gain_after: Yen,
     dividend_income_after: Yen,
     interest_income_after: Yen,
+    carryover_used_on_listed_gain: Yen,
+    carryover_used_on_dividends: Yen,
     decayed_loss: Yen,
 }
 
@@ -692,27 +708,45 @@ fn offset_and_carryover(
         disposal_loss_used = loss.checked_sub(available)?;
         current_loss = available;
     }
+    let listed_gain_after_offset = if listed_gain > Yen::ZERO {
+        listed_after
+    } else {
+        Yen::ZERO.checked_sub(current_loss)?
+    };
+    let dividend_income_after_offset = dividend_after.checked_add(interest_after)?;
     let mut carryover_used = Vec::new();
     let mut carryover_out = Vec::new();
     let mut decayed_loss = Yen::ZERO;
+    let mut carryover_used_on_listed_gain = Yen::ZERO;
+    let mut carryover_used_on_dividends = Yen::ZERO;
     let apply = |loss: &CarryoverLoss,
                  listed: &mut Yen,
                  dividend: &mut Yen,
                  interest: &mut Yen|
-     -> Result<Yen, SecuritiesError> {
+     -> Result<(Yen, Yen, Yen), SecuritiesError> {
         let mut available = loss.amount;
+        let before_listed = *listed;
+        let before_dividends = dividend.checked_add(*interest)?;
         take_from(listed, &mut available)?;
         take_from(dividend, &mut available)?;
         take_from(interest, &mut available)?;
-        Ok(loss.amount.checked_sub(available)?)
+        let used_listed = before_listed.checked_sub(*listed)?;
+        let used_dividends = before_dividends.checked_sub(dividend.checked_add(*interest)?)?;
+        Ok((
+            loss.amount.checked_sub(available)?,
+            used_listed,
+            used_dividends,
+        ))
     };
     for loss in carryovers {
-        let used = apply(
+        let (used, used_listed, used_dividends) = apply(
             loss,
             &mut listed_after,
             &mut dividend_after,
             &mut interest_after,
         )?;
+        carryover_used_on_listed_gain = carryover_used_on_listed_gain.checked_add(used_listed)?;
+        carryover_used_on_dividends = carryover_used_on_dividends.checked_add(used_dividends)?;
         if used > Yen::ZERO {
             carryover_used.push(CarryoverUsed {
                 year: loss.year,
@@ -742,9 +776,13 @@ fn offset_and_carryover(
         disposal_loss_used,
         carryover_used,
         carryover_out,
+        listed_gain_after_offset,
+        dividend_income_after_offset,
         listed_gain_after: listed_after,
         dividend_income_after: dividend_after,
         interest_income_after: interest_after,
+        carryover_used_on_listed_gain,
+        carryover_used_on_dividends,
         decayed_loss,
     })
 }
@@ -763,12 +801,14 @@ fn compute_taxes(
     disposal_withholding: Yen,
     dividends: &DividendBreakdown,
 ) -> Result<TaxAmounts, SecuritiesError> {
-    let base_raw = flow
-        .listed_gain_after
-        .checked_add(flow.dividend_income_after)?
+    let dividend_base_raw = flow
+        .dividend_income_after
         .checked_add(flow.interest_income_after)?;
-    let taxable_base = floor_to(base_raw, 1_000)?;
-    let income_tax = mul_div_floor(taxable_base, 15, 100)?;
+    let listed_base = floor_to(flow.listed_gain_after.max(Yen::ZERO), 1_000)?;
+    let dividend_base = floor_to(dividend_base_raw, 1_000)?;
+    let taxable_base = listed_base.checked_add(dividend_base)?;
+    let income_tax =
+        mul_div_floor(listed_base, 15, 100)?.checked_add(mul_div_floor(dividend_base, 15, 100)?)?;
     let reconstruction_tax = mul_div_floor(income_tax, 21, 1_000)?;
     let total_tax = floor_to(income_tax.checked_add(reconstruction_tax)?, 100)?;
     let withholding_tax = disposal_withholding.checked_add(dividends.withholding_tax)?;

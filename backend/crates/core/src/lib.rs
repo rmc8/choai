@@ -27,6 +27,7 @@ mod currency;
 mod date;
 mod error;
 mod exchange_rate;
+pub mod filing;
 mod fx;
 pub mod ledger;
 mod money;
@@ -40,6 +41,9 @@ pub use currency::{Currency, FxAmount};
 pub use date::IsoDate;
 pub use error::KernelError;
 pub use exchange_rate::ExchangeRate;
+pub use filing::{
+    FieldId, FilingError, FilingField, FilingForm, FilingMapping, FilingMappingInput, map_filing,
+};
 pub use fx::{
     FxError, FxRate, FxRounding, NewFxRate, RateCsvRow, RateKind, RateOrigin, RateRequest,
     RateSelection, convert_to_jpy, parse_rates_csv, select_rate, ttm_from_tts_ttb,
