@@ -12,20 +12,40 @@
 	import TaxResultEvidence from '#lib/components/tax/tax-result-evidence.svelte';
 	import ForeignCreditDetail from '#lib/components/tax/foreign-credit-detail.svelte';
 	import { errorMessage } from '#lib/api/errors';
+	import { listForeignTaxCarryovers } from '#lib/api/securities';
 	import { calculateIncomeTax } from '#lib/api/tax';
-	import type { BlueDeduction, IncomeTaxResult, MedicalMethod } from '#lib/api/types';
+	import type {
+		BlueDeduction,
+		IncomeTaxResult,
+		LocalTaxResidence,
+		MedicalMethod,
+		SecuritiesTaxSummary
+	} from '#lib/api/types';
 	import {
 		BLUE_DEDUCTION_OPTIONS,
+		LOCAL_TAX_RESIDENCE_OPTIONS,
 		MEDICAL_METHOD_OPTIONS,
 		buildIncomeTaxRequest,
+		clearSecuritiesTaxHandoff,
+		getSecuritiesTaxHandoff,
 		hasForeignCredit,
-		incomeEvidence
+		incomeEvidence,
+		securitiesTaxHandoff,
+		type IncomeDraft
 	} from '#lib/tax';
 	import { formatYen } from '#lib/format';
 
 	let { initialYear }: { initialYear: number } = $props();
 
-	let taxYear = $state(untrack(() => String(initialYear)));
+	let handoff = $state<SecuritiesTaxSummary | null>(untrack(() => getSecuritiesTaxHandoff()));
+	let taxYear = $state(untrack(() => String(getSecuritiesTaxHandoff()?.tax_year ?? initialYear)));
+
+	$effect(() => {
+		return securitiesTaxHandoff.subscribe((value) => {
+			handoff = value;
+			if (value !== null) taxYear = String(value.tax_year);
+		});
+	});
 	let salaryRevenue = $state('');
 	let incomeAdjustmentEligible = $state(false);
 	let businessRevenue = $state('');
@@ -50,6 +70,9 @@
 	let donations = $state('');
 	let otherDeductions = $state('');
 	let withholdingTax = $state('');
+	let rsuForeignIncome = $state('');
+	let rsuForeignTaxPaid = $state('');
+	let localTaxResidence = $state<LocalTaxResidence>('non_designated_city');
 
 	let result = $state<IncomeTaxResult | null>(null);
 	let error = $state<string | null>(null);
@@ -65,10 +88,20 @@
 		if (match !== undefined) medicalMethod = match.value;
 	}
 
+	function setLocalTaxResidence(value: string): void {
+		const match = LOCAL_TAX_RESIDENCE_OPTIONS.find((item) => item.value === value);
+		if (match !== undefined) localTaxResidence = match.value;
+	}
+
+	function clearHandoff(): void {
+		clearSecuritiesTaxHandoff();
+		handoff = null;
+	}
+
 	async function submit(event: SubmitEvent): Promise<void> {
 		event.preventDefault();
 		if (pending) return;
-		const built = buildIncomeTaxRequest({
+		const draft: IncomeDraft = {
 			tax_year: taxYear,
 			salary_revenue: salaryRevenue,
 			income_adjustment_eligible: incomeAdjustmentEligible,
@@ -98,14 +131,33 @@
 			donations,
 			other_deductions: otherDeductions,
 			withholding_tax: withholdingTax
-		});
-		if (!built.ok) {
-			error = built.message;
+		};
+		const base = buildIncomeTaxRequest(draft);
+		if (!base.ok) {
+			error = base.message;
 			return;
 		}
 		pending = true;
 		error = null;
 		try {
+			if (handoff === null) {
+				result = await calculateIncomeTax(base.input);
+				return;
+			}
+			const foreignTaxCarryovers = await listForeignTaxCarryovers();
+			const built = buildIncomeTaxRequest(draft, {
+				securities: handoff,
+				foreignTax: {
+					rsu_foreign_income: rsuForeignIncome,
+					rsu_foreign_tax_paid: rsuForeignTaxPaid,
+					local_tax_residence: localTaxResidence
+				},
+				foreignTaxCarryovers
+			});
+			if (!built.ok) {
+				error = built.message;
+				return;
+			}
 			result = await calculateIncomeTax(built.input);
 		} catch (cause) {
 			error = errorMessage(cause);
@@ -195,6 +247,24 @@
 	);
 
 	const evidence = $derived(result === null ? null : incomeEvidence(result));
+
+	const handoffItems = $derived.by(() => {
+		if (handoff === null) return [];
+		const general =
+			handoff.general_dividends.domestic_stock +
+			handoff.general_dividends.fund_distribution +
+			handoff.general_dividends.foreign;
+		return [
+			{ label: 'RSU 給与算入額', value: handoff.rsu_salary_revenue },
+			{ label: '総合課税の配当所得', value: general },
+			{ label: '申告分離課税の譲渡所得等', value: handoff.separate_listed_gain_after },
+			{ label: '申告分離課税の配当所得等', value: handoff.separate_dividend_after },
+			{ label: '申告分離課税の利子所得等', value: handoff.separate_interest_after },
+			{ label: '源泉徴収税額', value: handoff.reported_withholding_tax },
+			{ label: '外国源泉税額', value: handoff.foreign_tax_paid },
+			{ label: '国外所得金額', value: handoff.foreign_source_income }
+		];
+	});
 </script>
 
 <Card.Root>
@@ -206,6 +276,31 @@
 	</Card.Header>
 	<Card.Content>
 		<form onsubmit={submit} class="flex flex-col gap-6">
+			{#if handoff !== null}
+				<section class="flex flex-col gap-3 rounded-md border p-4">
+					<div class="flex flex-wrap items-start justify-between gap-4">
+						<div class="flex flex-col gap-1">
+							<h2 class="text-sm font-medium">
+								証券台帳の計算結果を引き継ぎ中（{handoff.tax_year} 年分）
+							</h2>
+							<p class="text-muted-foreground text-sm">
+								証券税の計算結果を所得税計算へ渡します（入力は保存しません）
+							</p>
+						</div>
+						<Button type="button" variant="outline" size="sm" onclick={clearHandoff}>
+							解除
+						</Button>
+					</div>
+					<dl class="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+						{#each handoffItems as item (item.label)}
+							<div class="flex flex-col gap-1">
+								<dt class="text-muted-foreground text-xs">{item.label}</dt>
+								<dd class="text-sm tabular-nums">{formatYen(item.value)} 円</dd>
+							</div>
+						{/each}
+					</dl>
+				</section>
+			{/if}
 			<section class="flex flex-col gap-4">
 				<h2 class="text-sm font-medium">年分</h2>
 				<Field.FieldGroup>
@@ -507,6 +602,67 @@
 					</div>
 				</Field.FieldGroup>
 			</section>
+
+			{#if handoff !== null}
+				<section class="flex flex-col gap-4">
+					<h2 class="text-sm font-medium">外国税額控除（証券分）</h2>
+					<Field.FieldGroup>
+						<div class="grid gap-4 sm:grid-cols-2">
+							<Field.Field>
+								<Field.FieldLabel for="income-rsu-foreign-income">
+									RSU の国外源泉給与所得
+								</Field.FieldLabel>
+								<Input
+									id="income-rsu-foreign-income"
+									inputmode="numeric"
+									class="text-right tabular-nums"
+									placeholder="0"
+									bind:value={rsuForeignIncome}
+								/>
+								<Field.FieldDescription>
+									調整国外所得金額に算入する RSU の国外源泉部分（円）
+								</Field.FieldDescription>
+							</Field.Field>
+							<Field.Field>
+								<Field.FieldLabel for="income-rsu-foreign-tax-paid">
+									RSU の外国源泉税（国外部分）
+								</Field.FieldLabel>
+								<Input
+									id="income-rsu-foreign-tax-paid"
+									inputmode="numeric"
+									class="text-right tabular-nums"
+									placeholder="0"
+									bind:value={rsuForeignTaxPaid}
+								/>
+								<Field.FieldDescription>
+									控除対象となる RSU の外国源泉税のうち国外源泉部分（円）
+								</Field.FieldDescription>
+							</Field.Field>
+							<Field.Field>
+								<Field.FieldLabel for="income-local-tax-residence">住民税の区分</Field.FieldLabel>
+								<Select.Root
+									type="single"
+									value={localTaxResidence}
+									items={[...LOCAL_TAX_RESIDENCE_OPTIONS]}
+									onValueChange={setLocalTaxResidence}
+								>
+									<Select.Trigger id="income-local-tax-residence" class="w-full">
+										<Select.Value placeholder="区分を選択" />
+									</Select.Trigger>
+									<Select.Content>
+										<Select.Group>
+											{#each LOCAL_TAX_RESIDENCE_OPTIONS as item (item.value)}
+												<Select.Item value={item.value} label={item.label} />
+											{/each}
+										</Select.Group>
+									</Select.Content>
+								</Select.Root>
+								<Field.FieldDescription>地方税の控除限度額の按分</Field.FieldDescription>
+							</Field.Field>
+						</div>
+					</Field.FieldGroup>
+				</section>
+			{/if}
 
 			{#if error !== null}
 				<Alert variant="destructive">

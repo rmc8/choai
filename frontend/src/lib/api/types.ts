@@ -200,6 +200,12 @@ export interface IncomeTaxRequest {
 	donations: number;
 	other_deductions: number;
 	withholding_tax: number;
+	/** 証券の計算結果から作る接続サマリー（引き継ぎ時のみ送る）。 */
+	securities?: SecuritiesTaxSummary;
+	/** 外国税額控除の追加入力（`securities` 指定時のみ送る）。 */
+	foreign_tax_credit?: ForeignTaxCreditExtra;
+	/** 外国税額控除の繰越（`securities` 指定時のみ送る）。 */
+	foreign_tax_carryovers?: ForeignTaxCarryover[];
 }
 
 export interface ForeignTaxCarryover {
@@ -473,4 +479,139 @@ export interface ForeignTaxCarryoverInput {
 	income_margin: number;
 	prefectural_margin: number;
 	municipal_margin: number;
+}
+
+// ---- 証券税計算（/v1/tax/securities） ----
+
+export type AccountReporting = 'report' | 'omit';
+
+export type DividendTaxation = 'separate' | 'omit';
+
+export type DividendTaxationMethod = 'separate' | 'general';
+
+export interface AccountReportingEntry {
+	account_id: number;
+	reporting: AccountReporting;
+}
+
+export interface DividendTaxationEntry {
+	account_id: number;
+	taxation: DividendTaxation;
+}
+
+export interface SecuritiesTaxRequest {
+	tax_year: number;
+	reporting: AccountReportingEntry[];
+	dividend_taxation: DividendTaxationEntry[];
+	dividend_method: DividendTaxationMethod;
+}
+
+export interface DisposalGroup {
+	account_id: number | null;
+	instrument_id: number;
+	kind: InstrumentKind;
+	reporting: AccountReporting;
+	reported: boolean;
+	proceeds: number;
+	acquisition_cost: number;
+	transfer_fees: number;
+	gain: number;
+	withholding_tax: number;
+	remaining_quantity: number;
+	acquisition_cost_remaining: number;
+}
+
+export interface DisposalTaxResult {
+	tax_year: number;
+	groups: DisposalGroup[];
+	listed_gain: number;
+	general_gain: number;
+	reported_withholding_tax: number;
+	rsu_salary_revenue: number;
+	assumptions: string[];
+	sources: SourceRef[];
+	disclaimer: string;
+}
+
+export interface DividendGroup {
+	account_id: number;
+	instrument_id: number;
+	kind: IncomeKind;
+	taxation: DividendTaxation;
+	reported: boolean;
+	general: boolean;
+	gross_amount: number;
+	withholding_tax: number;
+	foreign_tax: number;
+}
+
+export interface DividendBreakdown {
+	groups: DividendGroup[];
+	separate_dividend_income: number;
+	separate_interest_income: number;
+	omitted_income: number;
+	nisa_income: number;
+	special_returns: number;
+	withholding_tax: number;
+	foreign_tax: number;
+	general_stock_dividends: number;
+	general_fund_distributions: number;
+	general_foreign_dividends: number;
+	general_dividend_income: number;
+}
+
+export interface SecuritiesCarryoverUsed {
+	year: number;
+	amount: number;
+}
+
+/** 証券の計算結果から作る所得税への接続サマリー。 */
+export interface SecuritiesTaxSummary {
+	tax_year: number;
+	rsu_salary_revenue: number;
+	general_dividends: GeneralDividendIncome;
+	separate_listed_gain_before: number;
+	separate_listed_gain_after: number;
+	separate_dividend_before: number;
+	separate_dividend_after: number;
+	separate_interest_before: number;
+	separate_interest_after: number;
+	reported_withholding_tax: number;
+	foreign_tax_paid: number;
+	foreign_source_income: number;
+}
+
+/** 外国税額控除の追加入力（証券から自動算定できない部分）。 */
+export interface ForeignTaxCreditExtra {
+	rsu_foreign_income: number;
+	rsu_foreign_tax_paid: number;
+	local_tax_residence: LocalTaxResidence;
+}
+
+/** 証券税計算の結果（`ListedSecuritiesTaxResult` に接続サマリーを添えたもの）。 */
+export interface SecuritiesTaxResult {
+	tax_year: number;
+	disposal: DisposalTaxResult;
+	dividends: DividendBreakdown;
+	disposal_loss_used_against_dividends: number;
+	carryover_used: SecuritiesCarryoverUsed[];
+	carryover_out: CarryoverLoss[];
+	listed_gain_after_offset: number;
+	dividend_income_after_offset: number;
+	listed_gain_after: number;
+	dividend_income_after: number;
+	interest_income_after: number;
+	carryover_used_on_listed_gain: number;
+	carryover_used_on_dividends: number;
+	taxable_base: number;
+	income_tax: number;
+	reconstruction_tax: number;
+	total_tax: number;
+	foreign_source_income: number;
+	withholding_tax: number;
+	filing_tax: number;
+	assumptions: string[];
+	sources: SourceRef[];
+	disclaimer: string;
+	securities_summary: SecuritiesTaxSummary;
 }

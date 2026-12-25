@@ -5,8 +5,9 @@ import { expect, test, type Page } from '@playwright/test';
 
 const tokenFile = process.env.E2E_TOKEN_FILE ?? join(tmpdir(), 'choai-e2e-token');
 
+const token = readFileSync(tokenFile, 'utf8').trim();
+
 async function connect(page: Page): Promise<void> {
-	const token = readFileSync(tokenFile, 'utf8').trim();
 	await page.goto('/setup');
 	await page.locator('#token').fill(token);
 	await page.getByRole('button', { name: '接続' }).click();
@@ -104,4 +105,97 @@ test('外国税額控除の計算で繰越行の追加・削除と結果・根�
 		page.locator('form:visible').locator('#foreign-income-tax-before-credit')
 	).toHaveValue('');
 	await expect(page.getByText('外国税額控除の計算結果')).toHaveCount(0);
+});
+
+test('証券タブで証券税を計算し所得税へ引き継ぎ、リロードで消える', async ({ page }) => {
+	await connect(page);
+	const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+	const accountResponse = await page.request.post('/v1/securities/accounts', {
+		headers,
+		data: { name: '特定口座（SBI）', broker: 'SBI証券', kind: 'specified_withholding' }
+	});
+	expect(accountResponse.status()).toBe(201);
+	const account = (await accountResponse.json()) as { id: number };
+	const instrumentResponse = await page.request.post('/v1/securities/instruments', {
+		headers,
+		data: {
+			symbol: 'VT',
+			name: 'バンガード・トータル・ワールド',
+			kind: 'foreign_listed_stock',
+			currency: 'USD'
+		}
+	});
+	expect(instrumentResponse.status()).toBe(201);
+	const instrument = (await instrumentResponse.json()) as { id: number };
+	const incomeResponse = await page.request.post('/v1/securities/income', {
+		headers,
+		data: {
+			account_id: account.id,
+			instrument_id: instrument.id,
+			kind: 'dividend',
+			paid_on: '2025-03-15',
+			gross_amount: 2500,
+			foreign_tax: 375,
+			fx: {
+				rate_date: '2025-03-15',
+				kind: 'ttm',
+				source: 'mufg-ttm',
+				numerator: 14950,
+				denominator: 100,
+				rounding: 'floor'
+			},
+			withholding_tax: 0
+		}
+	});
+	expect(incomeResponse.status()).toBe(201);
+	const income = (await incomeResponse.json()) as { id: number };
+
+	try {
+		await page.goto('/tax?tab=securities');
+		await expect(page.getByRole('tab', { name: '証券' })).toHaveAttribute('aria-selected', 'true');
+		await expect(page.getByText('証券税の計算', { exact: true })).toBeVisible();
+		await expect(page.getByText('特定口座（SBI）')).toBeVisible();
+
+		const form = page.locator('form:visible');
+		// 対応外の年分はサーバーのメッセージを表示する
+		await form.locator('#securities-tax-year').fill('2024');
+		await form.getByRole('button', { name: '計算する' }).click();
+		await expect(page.getByRole('alert').first()).toContainText('のみ対応しています');
+
+		await form.locator('#securities-tax-year').fill('2025');
+		await form.getByRole('button', { name: '計算する' }).click();
+		await expect(page.getByText('2025 年分 証券税の計算結果')).toBeVisible();
+		await expect(page.getByText('申告納税額（納付）', { exact: true })).toBeVisible();
+		await expect(page.getByRole('row', { name: /申告分離課税の配当所得等/ })).toContainText(
+			'3,737'
+		);
+		const dividendRow = page.getByRole('row', { name: /VT バンガード・トータル・ワールド/ });
+		await expect(dividendRow).toContainText('配当金');
+		await expect(dividendRow).toContainText('申告分離課税');
+		await expect(page.getByRole('heading', { name: '根拠' })).toBeVisible();
+
+		await page.getByRole('button', { name: '所得税の計算へ引き継ぐ' }).click();
+		await expect(page).toHaveURL('/tax?tab=income&year=2025');
+		await expect(page.getByText('証券台帳の計算結果を引き継ぎ中（2025 年分）')).toBeVisible();
+		const incomeForm = page.locator('form:visible');
+		await expect(incomeForm.locator('#income-tax-year')).toHaveValue('2025');
+		await expect(incomeForm.locator('#income-rsu-foreign-income')).toBeVisible();
+		await incomeForm.locator('#income-salary-revenue').fill('5000000');
+		await incomeForm.getByRole('button', { name: '計算する' }).click();
+		await expect(page.getByText('所得税の計算結果')).toBeVisible();
+		await expect(page.getByRole('row', { name: /分離課税分の所得税/ })).toContainText('450');
+		await expect(
+			page.getByRole('heading', { name: '外国税額控除', exact: true })
+		).toBeVisible();
+
+		// リロードで引き継ぎ・入力・結果が消える（保存していない）
+		await page.reload();
+		await expect(page.getByText('証券台帳の計算結果を引き継ぎ中')).toHaveCount(0);
+		await expect(page.locator('form:visible').locator('#income-rsu-foreign-income')).toHaveCount(0);
+		await expect(page.getByText('所得税の計算結果')).toHaveCount(0);
+	} finally {
+		await page.request.delete(`/v1/securities/income/${income.id}`, { headers });
+		await page.request.delete(`/v1/securities/accounts/${account.id}`, { headers });
+		await page.request.delete(`/v1/securities/instruments/${instrument.id}`, { headers });
+	}
 });

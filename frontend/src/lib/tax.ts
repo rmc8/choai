@@ -1,5 +1,9 @@
 import type {
+	AccountKind,
+	AccountReporting,
 	BlueDeduction,
+	DividendTaxation,
+	DividendTaxationMethod,
 	ForeignTaxCarryover,
 	ForeignTaxCreditRequest,
 	ForeignTaxCreditResult,
@@ -7,12 +11,17 @@ import type {
 	IncomeTaxResult,
 	LocalTaxResidence,
 	MedicalMethod,
+	SecuritiesAccount,
+	SecuritiesTaxRequest,
+	SecuritiesTaxResult,
+	SecuritiesTaxSummary,
 	SourceRef
 } from '#lib/api/types';
+import { get, writable } from 'svelte/store';
 import { parseAmount } from '#lib/format';
 import { parseAmounts, type BuildResult } from '#lib/amounts';
 
-export type TaxTab = 'income' | 'foreign';
+export type TaxTab = 'income' | 'foreign' | 'securities';
 
 export const DEFAULT_TAX_YEAR = 2025;
 
@@ -33,6 +42,21 @@ export const LOCAL_TAX_RESIDENCE_OPTIONS: readonly { value: LocalTaxResidence; l
 	{ value: 'non_designated_city', label: '指定都市以外' },
 	{ value: 'designated_city', label: '指定都市' },
 	{ value: 'overseas_on_next_january_first', label: '翌年 1 月 1 日に国外' }
+];
+
+export const ACCOUNT_REPORTING_OPTIONS: readonly { value: AccountReporting; label: string }[] = [
+	{ value: 'report', label: '申告する' },
+	{ value: 'omit', label: '申告しない' }
+];
+
+export const DIVIDEND_TAXATION_OPTIONS: readonly { value: DividendTaxation; label: string }[] = [
+	{ value: 'separate', label: '申告分離課税' },
+	{ value: 'omit', label: '申告不要' }
+];
+
+export const DIVIDEND_METHOD_OPTIONS: readonly { value: DividendTaxationMethod; label: string }[] = [
+	{ value: 'separate', label: '申告分離課税' },
+	{ value: 'general', label: '総合課税' }
 ];
 
 export interface IncomeDraft {
@@ -126,6 +150,33 @@ export function defaultCarryoverDraft(): CarryoverDraft {
 	return { year: '', excess: '', income_margin: '', prefectural_margin: '', municipal_margin: '' };
 }
 
+export interface AccountTaxDraft {
+	account_id: number;
+	reporting: AccountReporting;
+	dividend_taxation: DividendTaxation;
+}
+
+export interface SecuritiesDraft {
+	tax_year: string;
+	accounts: AccountTaxDraft[];
+	dividend_method: DividendTaxationMethod;
+}
+
+export function defaultSecuritiesDraft(
+	taxYear: number = DEFAULT_TAX_YEAR,
+	accounts: readonly SecuritiesAccount[] = []
+): SecuritiesDraft {
+	return {
+		tax_year: String(taxYear),
+		accounts: accounts.map((account) => ({
+			account_id: account.id,
+			reporting: 'report',
+			dividend_taxation: 'separate'
+		})),
+		dividend_method: 'separate'
+	};
+}
+
 export function defaultForeignCreditDraft(
 	taxYear: number = DEFAULT_TAX_YEAR
 ): ForeignCreditDraft {
@@ -169,6 +220,11 @@ const MEDICAL_LABELS = {
 	self_medication_expenses: 'セルフメディケーション対象の購入費'
 } as const;
 
+const FOREIGN_CREDIT_EXTRA_LABELS = {
+	rsu_foreign_income: 'RSU の国外源泉給与所得',
+	rsu_foreign_tax_paid: 'RSU の外国源泉税（国外部分）'
+} as const;
+
 const FOREIGN_AMOUNT_LABELS = {
 	income_tax_before_credit: '所得税の額',
 	reconstruction_tax_before_credit: '復興特別所得税の額',
@@ -184,8 +240,21 @@ const CARRYOVER_AMOUNT_LABELS = {
 	municipal_margin: '市町村民税の控除余裕額'
 } as const;
 
+export interface IncomeSecuritiesExtras {
+	securities: SecuritiesTaxSummary;
+	foreignTax: {
+		rsu_foreign_income: string;
+		rsu_foreign_tax_paid: string;
+		local_tax_residence: LocalTaxResidence;
+	};
+	foreignTaxCarryovers: ForeignTaxCarryover[];
+}
+
 /** フォームの入力文字列を `/v1/tax/income` のペイロードに変換する（業務検証はサーバー）。 */
-export function buildIncomeTaxRequest(draft: IncomeDraft): BuildResult<IncomeTaxRequest> {
+export function buildIncomeTaxRequest(
+	draft: IncomeDraft,
+	extras?: IncomeSecuritiesExtras
+): BuildResult<IncomeTaxRequest> {
 	const year = parseAmount(draft.tax_year);
 	if (year === null) return { ok: false, message: '年分を整数で入力してください' };
 	const amounts = parseAmounts(INCOME_AMOUNT_LABELS, draft);
@@ -194,6 +263,8 @@ export function buildIncomeTaxRequest(draft: IncomeDraft): BuildResult<IncomeTax
 	if (!life.ok) return life;
 	const medical = parseAmounts(MEDICAL_LABELS, draft.medical);
 	if (!medical.ok) return medical;
+	const foreignTax = extras === undefined ? null : parseAmounts(FOREIGN_CREDIT_EXTRA_LABELS, extras.foreignTax);
+	if (foreignTax !== null && !foreignTax.ok) return foreignTax;
 	return {
 		ok: true,
 		input: {
@@ -217,9 +288,96 @@ export function buildIncomeTaxRequest(draft: IncomeDraft): BuildResult<IncomeTax
 			},
 			donations: amounts.values.donations,
 			other_deductions: amounts.values.other_deductions,
-			withholding_tax: amounts.values.withholding_tax
+			withholding_tax: amounts.values.withholding_tax,
+			...(extras === undefined || foreignTax === null
+				? {}
+				: {
+						securities: extras.securities,
+						foreign_tax_credit: {
+							rsu_foreign_income: foreignTax.values.rsu_foreign_income,
+							rsu_foreign_tax_paid: foreignTax.values.rsu_foreign_tax_paid,
+							local_tax_residence: extras.foreignTax.local_tax_residence
+						},
+						foreign_tax_carryovers: extras.foreignTaxCarryovers
+					})
 		}
 	};
+}
+
+/** 画面の入力文字列を `/v1/tax/securities` のペイロードに変換する（業務検証はサーバー）。 */
+export function buildSecuritiesTaxRequest(draft: SecuritiesDraft): BuildResult<SecuritiesTaxRequest> {
+	const year = parseAmount(draft.tax_year);
+	if (year === null) return { ok: false, message: '年分を整数で入力してください' };
+	return {
+		ok: true,
+		input: {
+			tax_year: year,
+			reporting: draft.accounts.map((account) => ({
+				account_id: account.account_id,
+				reporting: account.reporting
+			})),
+			dividend_taxation: draft.accounts.map((account) => ({
+				account_id: account.account_id,
+				taxation: account.dividend_taxation
+			})),
+			dividend_method: draft.dividend_method
+		}
+	};
+}
+
+function optionLabel<T extends string>(
+	options: readonly { value: T; label: string }[],
+	value: T
+): string {
+	return options.find((item) => item.value === value)?.label ?? value;
+}
+
+export function formatAccountReporting(value: AccountReporting): string {
+	return optionLabel(ACCOUNT_REPORTING_OPTIONS, value);
+}
+
+export function formatDividendTaxation(value: DividendTaxation): string {
+	return optionLabel(DIVIDEND_TAXATION_OPTIONS, value);
+}
+
+export function formatDividendMethod(value: DividendTaxationMethod): string {
+	return optionLabel(DIVIDEND_METHOD_OPTIONS, value);
+}
+
+/** 明細行の配当・利子の課税方法ラベル（NISA は非課税、申告対象外は申告不要）。 */
+export function dividendRowLabel(
+	row: { reported: boolean; general: boolean },
+	accountKind: AccountKind | undefined
+): string {
+	if (accountKind === 'nisa') return 'NISA（非課税）';
+	if (!row.reported) return '申告不要';
+	return row.general ? '総合課税' : '申告分離課税';
+}
+
+/** 証券タブの結果から所得税タブへ引き継ぐサマリー（プロセス内のみ・リロードで消える）。 */
+export const securitiesTaxHandoff = writable<SecuritiesTaxSummary | null>(null);
+
+export function setSecuritiesTaxHandoff(summary: SecuritiesTaxSummary): void {
+	securitiesTaxHandoff.set(summary);
+}
+
+export function getSecuritiesTaxHandoff(): SecuritiesTaxSummary | null {
+	return get(securitiesTaxHandoff);
+}
+
+export function clearSecuritiesTaxHandoff(): void {
+	securitiesTaxHandoff.set(null);
+}
+
+export function securitiesTaxEvidence(result: SecuritiesTaxResult): TaxEvidence {
+	return mergeEvidence(
+		{ sources: result.sources, assumptions: result.assumptions, disclaimer: result.disclaimer },
+		{
+			sources: result.disposal.sources,
+			assumptions: result.disposal.assumptions,
+			disclaimer: result.disposal.disclaimer
+		}
+	);
 }
 
 /** フォームの入力文字列を `/v1/tax/foreign-credit` のペイロードに変換する。 */

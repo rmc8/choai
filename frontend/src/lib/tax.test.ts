@@ -2,17 +2,34 @@ import { describe, expect, it } from 'vitest';
 import {
 	buildForeignTaxCreditRequest,
 	buildIncomeTaxRequest,
+	buildSecuritiesTaxRequest,
+	clearSecuritiesTaxHandoff,
 	DEFAULT_TAX_YEAR,
 	defaultCarryoverDraft,
 	defaultForeignCreditDraft,
 	defaultIncomeDraft,
+	defaultSecuritiesDraft,
+	dividendRowLabel,
+	formatAccountReporting,
+	formatDividendMethod,
+	formatDividendTaxation,
+	getSecuritiesTaxHandoff,
 	hasForeignCredit,
 	incomeEvidence,
 	mergeEvidence,
+	securitiesTaxEvidence,
+	setSecuritiesTaxHandoff,
 	type ForeignCreditDraft,
-	type IncomeDraft
+	type IncomeDraft,
+	type SecuritiesDraft
 } from '#lib/tax';
-import type { ForeignTaxCreditResult, IncomeTaxResult } from '#lib/api/types';
+import type {
+	ForeignTaxCreditResult,
+	IncomeTaxResult,
+	SecuritiesAccount,
+	SecuritiesTaxResult,
+	SecuritiesTaxSummary
+} from '#lib/api/types';
 
 function emptyCredit(): ForeignTaxCreditResult {
 	return {
@@ -324,5 +341,167 @@ describe('incomeEvidence', () => {
 		expect(evidence.sources).toHaveLength(1);
 		expect(evidence.assumptions).toEqual(['前提1', '前提2']);
 		expect(evidence.disclaimer).toBe('免責\n\n外国税の免責');
+	});
+});
+
+const account: SecuritiesAccount = {
+	id: 7,
+	name: '特定口座（SBI）',
+	broker: 'SBI証券',
+	kind: 'specified_withholding'
+};
+
+describe('証券税の下書きとリクエスト', () => {
+	it('既定は対象年分・口座ごとに申告する / 申告分離課税・配当等は申告分離課税', () => {
+		expect(defaultSecuritiesDraft(2026, [account])).toEqual({
+			tax_year: '2026',
+			accounts: [{ account_id: 7, reporting: 'report', dividend_taxation: 'separate' }],
+			dividend_method: 'separate'
+		});
+	});
+
+	it('口座ごとの区分と配当等の一括選択をリクエストへ組み立てる', () => {
+		const draft: SecuritiesDraft = {
+			...defaultSecuritiesDraft(2025, [account]),
+			accounts: [{ account_id: 7, reporting: 'omit', dividend_taxation: 'omit' }],
+			dividend_method: 'general'
+		};
+		expect(buildSecuritiesTaxRequest(draft)).toEqual({
+			ok: true,
+			input: {
+				tax_year: 2025,
+				reporting: [{ account_id: 7, reporting: 'omit' }],
+				dividend_taxation: [{ account_id: 7, taxation: 'omit' }],
+				dividend_method: 'general'
+			}
+		});
+	});
+
+	it('年分が空・非数値ならエラー', () => {
+		expect(buildSecuritiesTaxRequest({ ...defaultSecuritiesDraft(), tax_year: '' })).toEqual({
+			ok: false,
+			message: '年分を整数で入力してください'
+		});
+		expect(buildSecuritiesTaxRequest({ ...defaultSecuritiesDraft(), tax_year: 'x' })).toEqual({
+			ok: false,
+			message: '年分を整数で入力してください'
+		});
+	});
+});
+
+const summary: SecuritiesTaxSummary = {
+	tax_year: 2025,
+	rsu_salary_revenue: 1000,
+	general_dividends: { domestic_stock: 100, fund_distribution: 50, foreign: 25 },
+	separate_listed_gain_before: 10,
+	separate_listed_gain_after: 5,
+	separate_dividend_before: 20,
+	separate_dividend_after: 20,
+	separate_interest_before: 1,
+	separate_interest_after: 1,
+	reported_withholding_tax: 22,
+	foreign_tax_paid: 33,
+	foreign_source_income: 44
+};
+
+describe('所得税計算への証券の引き継ぎ', () => {
+	it('追加項目なしでは securities 等を送らない', () => {
+		const result = buildIncomeTaxRequest(defaultIncomeDraft());
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect('securities' in result.input).toBe(false);
+		expect('foreign_tax_credit' in result.input).toBe(false);
+		expect('foreign_tax_carryovers' in result.input).toBe(false);
+	});
+
+	it('引き継ぎ時は securities・外国税額控除の追加・繰越を送る', () => {
+		const result = buildIncomeTaxRequest(defaultIncomeDraft(), {
+			securities: summary,
+			foreignTax: {
+				rsu_foreign_income: '1,000',
+				rsu_foreign_tax_paid: '200',
+				local_tax_residence: 'designated_city'
+			},
+			foreignTaxCarryovers: [
+				{
+					year: 2024,
+					excess: 50_000,
+					income_margin: 10_000,
+					prefectural_margin: 3_000,
+					municipal_margin: 3_000
+				}
+			]
+		});
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.input.securities).toEqual(summary);
+		expect(result.input.foreign_tax_credit).toEqual({
+			rsu_foreign_income: 1000,
+			rsu_foreign_tax_paid: 200,
+			local_tax_residence: 'designated_city'
+		});
+		expect(result.input.foreign_tax_carryovers).toHaveLength(1);
+	});
+
+	it('追加項目の金額が不正なら項目名つきのエラー', () => {
+		expect(
+			buildIncomeTaxRequest(defaultIncomeDraft(), {
+				securities: summary,
+				foreignTax: {
+					rsu_foreign_income: '',
+					rsu_foreign_tax_paid: 'abc',
+					local_tax_residence: 'non_designated_city'
+				},
+				foreignTaxCarryovers: []
+			})
+		).toEqual({
+			ok: false,
+			message: 'RSU の外国源泉税（国外部分）は 0 以上の整数で入力してください'
+		});
+	});
+
+	it('引き継ぎは設定・取得・解除できる', () => {
+		clearSecuritiesTaxHandoff();
+		expect(getSecuritiesTaxHandoff()).toBeNull();
+		setSecuritiesTaxHandoff(summary);
+		expect(getSecuritiesTaxHandoff()).toBe(summary);
+		clearSecuritiesTaxHandoff();
+		expect(getSecuritiesTaxHandoff()).toBeNull();
+	});
+});
+
+describe('証券税の表示ラベルと根拠', () => {
+	it('区分の表示名を返す', () => {
+		expect(formatAccountReporting('omit')).toBe('申告しない');
+		expect(formatDividendTaxation('separate')).toBe('申告分離課税');
+		expect(formatDividendMethod('general')).toBe('総合課税');
+		expect(formatDividendMethod('separate')).toBe('申告分離課税');
+	});
+
+	it('明細行の課税方法は NISA・申告不要・総合課税・申告分離課税を区別する', () => {
+		expect(dividendRowLabel({ reported: false, general: false }, 'nisa')).toBe('NISA（非課税）');
+		expect(dividendRowLabel({ reported: false, general: false }, 'specified_withholding')).toBe(
+			'申告不要'
+		);
+		expect(dividendRowLabel({ reported: true, general: true }, 'general')).toBe('総合課税');
+		expect(dividendRowLabel({ reported: true, general: false }, 'general')).toBe('申告分離課税');
+	});
+
+	it('証券税の根拠は本体と譲渡所得等の出典・前提・免責を統合する', () => {
+		const source = { law: '所得税法', url: 'https://example.com/a', checked: '2026-12-25' };
+		const result = {
+			sources: [source],
+			assumptions: ['前提1'],
+			disclaimer: '免責',
+			disposal: {
+				sources: [source, { ...source, law: '租税特別措置法' }],
+				assumptions: ['前提1', '前提2'],
+				disclaimer: '免責'
+			}
+		} as unknown as SecuritiesTaxResult;
+		const evidence = securitiesTaxEvidence(result);
+		expect(evidence.sources).toHaveLength(2);
+		expect(evidence.assumptions).toEqual(['前提1', '前提2']);
+		expect(evidence.disclaimer).toBe('免責');
 	});
 });

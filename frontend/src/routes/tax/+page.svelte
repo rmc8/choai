@@ -5,14 +5,19 @@
 	import * as Tabs from '#lib/components/ui/tabs';
 	import IncomeCalculator from '#lib/components/tax/income-calculator.svelte';
 	import ForeignCreditCalculator from '#lib/components/tax/foreign-credit-calculator.svelte';
+	import SecuritiesCalculator from '#lib/components/tax/securities-calculator.svelte';
 	import type { TaxTab } from '#lib/tax';
 
 	let { data } = $props();
 
 	let tab = $state<TaxTab>(untrack(() => data.tab));
 
+	$effect(() => {
+		tab = data.tab;
+	});
+
 	function changeTab(value: string | undefined): void {
-		if (value !== 'income' && value !== 'foreign') return;
+		if (value !== 'income' && value !== 'foreign' && value !== 'securities') return;
 		tab = value;
 		void goto(`/tax?tab=${value}`, { replaceState: true });
 	}
@@ -20,18 +25,26 @@
 
 <PageHeader
 	title="税額計算"
-	description="所得税・復興特別所得税と外国税額控除を計算します（入力・結果は保存しません）"
+	description="所得税・復興特別所得税と外国税額控除・証券税を計算します（入力・結果は保存しません）"
 />
 
 <Tabs.Root bind:value={tab} onValueChange={changeTab}>
 	<Tabs.List>
 		<Tabs.Trigger value="income">所得税</Tabs.Trigger>
 		<Tabs.Trigger value="foreign">外国税額控除</Tabs.Trigger>
+		<Tabs.Trigger value="securities">証券</Tabs.Trigger>
 	</Tabs.List>
-	<Tabs.Content value="income">
+	<Tabs.Content value="income" class="min-w-0">
 		<IncomeCalculator initialYear={data.year} />
 	</Tabs.Content>
-	<Tabs.Content value="foreign">
+	<Tabs.Content value="foreign" class="min-w-0">
 		<ForeignCreditCalculator initialYear={data.year} />
+	</Tabs.Content>
+	<Tabs.Content value="securities" class="min-w-0">
+		<SecuritiesCalculator
+			initialYear={data.year}
+			accounts={data.accounts}
+			instruments={data.instruments}
+		/>
 	</Tabs.Content>
 </Tabs.Root>

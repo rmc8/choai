@@ -1,10 +1,19 @@
-import type { PageLoad } from './$types';
+import { listSecuritiesAccounts, listSecuritiesInstruments } from '#lib/api/securities';
 import { DEFAULT_TAX_YEAR, type TaxTab } from '#lib/tax';
+import type { PageLoad } from './$types';
 
-export const load: PageLoad = ({ url }) => {
+export const load: PageLoad = async ({ url }) => {
 	const tabParam = url.searchParams.get('tab');
-	const tab: TaxTab = tabParam === 'foreign' ? 'foreign' : 'income';
+	const tab: TaxTab =
+		tabParam === 'foreign' ? 'foreign' : tabParam === 'securities' ? 'securities' : 'income';
 	const yearText = url.searchParams.get('year') ?? '';
 	const year = /^\d{4}$/.test(yearText) ? Number(yearText) : DEFAULT_TAX_YEAR;
-	return { tab, year };
+	if (tab === 'securities') {
+		const [accounts, instruments] = await Promise.all([
+			listSecuritiesAccounts(),
+			listSecuritiesInstruments()
+		]);
+		return { tab, year, accounts, instruments };
+	}
+	return { tab, year, accounts: [], instruments: [] };
 };
