@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="ChoAi favicon">
+  <rect width="512" height="512" rx="112" fill="#141A23" />
+  <g transform="translate(256 256) scale(1.32) translate(-256 -256)">
+    <path d="M 360 152 L 196 152 A 44 44 0 0 0 152 196 L 152 316 A 44 44 0 0 0 196 360 L 360 360" fill="none" stroke="#F5F2EB" stroke-width="32" stroke-linecap="round" stroke-linejoin="round" />
+    <rect x="216" y="210" width="160" height="32" rx="16" fill="#F5F2EB" />
+    <rect x="216" y="270" width="160" height="32" rx="16" fill="#D9483B" />
+  </g>
+</svg>

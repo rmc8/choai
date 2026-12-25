@@ -24,7 +24,7 @@
 <Sidebar.Root collapsible="icon">
 	<Sidebar.Header class="px-4 pt-4 pb-2 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-2">
 		<a href="/" class="flex items-center gap-3">
-			<span class="seal" aria-hidden="true">帳</span>
+			<img src="/icon.svg" alt="" class="size-9 shrink-0" />
 			<span class="flex flex-col leading-tight group-data-[collapsible=icon]:hidden">
 				<span class="font-serif text-[17px] font-semibold tracking-wide">choai</span>
 				<span class="text-muted-foreground text-xs">確定申告サポート</span>

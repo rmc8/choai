@@ -86,7 +86,7 @@ fn resolve_static_dir(app: &tauri::App) -> AppResult<PathBuf> {
         }
     }
     Err(format!(
-        "SPA のビルド成果物が見つかりません（frontend/build を npm run build してから起動してください）: {}",
+        "SPA のビルド成果物が見つかりません（frontend/build を pnpm run build してから起動してください）: {}",
         bundled.display()
     )
     .into())
