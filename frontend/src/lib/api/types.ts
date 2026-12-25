@@ -880,3 +880,101 @@ export interface DepreciationPostSummary {
 	skipped: number;
 	total_depreciation: number;
 }
+
+// ---- 消費税・住民税・ふるさと納税（/v1/tax） ----
+
+export type ConsumptionMethod = 'two_wari_special' | 'simplified' | 'standard';
+
+export type SimplifiedBusinessClass =
+	| 'class1'
+	| 'class2'
+	| 'class3'
+	| 'class4'
+	| 'class5'
+	| 'class6';
+
+export interface SimplifiedSaleInput {
+	class: SimplifiedBusinessClass;
+	standard_sales_tax_included: number;
+	reduced_sales_tax_included: number;
+}
+
+export interface ConsumptionTaxRequest {
+	tax_year: number;
+	method: ConsumptionMethod;
+	standard_sales_tax_included: number;
+	reduced_sales_tax_included: number;
+	standard_purchases_tax_included: number;
+	reduced_purchases_tax_included: number;
+	simplified_sales: SimplifiedSaleInput[];
+	interim_national_tax: number;
+	interim_local_tax: number;
+}
+
+export interface ConsumptionTaxResult {
+	tax_year: number;
+	method: ConsumptionMethod;
+	standard_taxable_base: number;
+	reduced_taxable_base: number;
+	output_national_tax: number;
+	input_credit_national_tax: number;
+	national_tax_due: number;
+	local_tax_due: number;
+	interim_national_tax: number;
+	interim_local_tax: number;
+	filing_national_tax: number;
+	filing_local_tax: number;
+	total_filing_tax: number;
+	sources: SourceRef[];
+	assumptions: string[];
+	disclaimer: string;
+}
+
+export interface ResidentTaxRequest {
+	tax_year: number;
+	total_income: number;
+	deductions_excluding_basic: number;
+	human_deduction_diff: number;
+	income_tax_marginal_rate_percent: number;
+	furusato_donation: number;
+	include_per_capita_tax: boolean;
+}
+
+export interface FurusatoDeductionBreakdown {
+	donation: number;
+	income_tax_deduction: number;
+	resident_basic_credit: number;
+	resident_special_credit_raw: number;
+	resident_special_credit_limit: number;
+	resident_special_credit: number;
+	total_credit: number;
+	net_self_burden: number;
+}
+
+export interface ResidentTaxResult {
+	tax_year: number;
+	basic_deduction: number;
+	taxable_income: number;
+	income_levy_before_credits: number;
+	adjustment_credit: number;
+	income_levy_before_furusato: number;
+	furusato: FurusatoDeductionBreakdown;
+	income_levy: number;
+	per_capita_tax: number;
+	forest_environment_tax: number;
+	total_tax: number;
+	sources: SourceRef[];
+	assumptions: string[];
+	disclaimer: string;
+}
+
+export interface FurusatoLimitResult {
+	tax_year: number;
+	estimated_limit: number;
+	income_levy_before_furusato: number;
+	resident_special_credit_limit: number;
+	income_tax_marginal_rate_percent: number;
+	sources: SourceRef[];
+	assumptions: string[];
+	disclaimer: string;
+}

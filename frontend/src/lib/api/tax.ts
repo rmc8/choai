@@ -1,9 +1,14 @@
 import { apiRequest } from '#lib/api/client';
 import type {
+	ConsumptionTaxRequest,
+	ConsumptionTaxResult,
 	ForeignTaxCreditRequest,
 	ForeignTaxCreditResult,
+	FurusatoLimitResult,
 	IncomeTaxRequest,
 	IncomeTaxResult,
+	ResidentTaxRequest,
+	ResidentTaxResult,
 	SecuritiesTaxRequest,
 	SecuritiesTaxResult
 } from '#lib/api/types';
@@ -20,4 +25,18 @@ export function calculateForeignTaxCredit(
 
 export function calculateSecuritiesTax(input: SecuritiesTaxRequest): Promise<SecuritiesTaxResult> {
 	return apiRequest('/tax/securities', { method: 'POST', body: input });
+}
+
+export function calculateConsumptionTax(
+	input: ConsumptionTaxRequest
+): Promise<ConsumptionTaxResult> {
+	return apiRequest('/tax/consumption', { method: 'POST', body: input });
+}
+
+export function calculateResidentTax(input: ResidentTaxRequest): Promise<ResidentTaxResult> {
+	return apiRequest('/tax/resident', { method: 'POST', body: input });
+}
+
+export function estimateFurusatoLimit(input: ResidentTaxRequest): Promise<FurusatoLimitResult> {
+	return apiRequest('/tax/furusato-limit', { method: 'POST', body: input });
 }

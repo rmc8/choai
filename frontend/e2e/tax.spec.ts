@@ -272,3 +272,26 @@ test('所得税タブから申告書の欄へ割り当て、証券引き継ぎ�
 		await page.request.delete(`/v1/securities/instruments/${instrument.id}`, { headers });
 	}
 });
+
+test('消費税タブと住民税・ふるさと納税タブで計算と根拠表示ができる', async ({ page }) => {
+	await connect(page);
+
+	await page.goto('/tax?tab=consumption');
+	await expect(page.getByRole('tab', { name: '消費税' })).toHaveAttribute('aria-selected', 'true');
+	const consumptionPanel = page.getByRole('tabpanel', { name: '消費税' });
+	await consumptionPanel.locator('#consumption-std-sales').fill('5500000');
+	await consumptionPanel.getByRole('button', { name: '計算する' }).click();
+	await expect(consumptionPanel.getByText('2025 年分 消費税の計算結果')).toBeVisible();
+	await expect(consumptionPanel.getByText('100,000 円').first()).toBeVisible();
+
+	await page.getByRole('tab', { name: '住民税・ふるさと納税' }).click();
+	await expect(page).toHaveURL('/tax?tab=resident');
+	const residentPanel = page.getByRole('tabpanel', { name: '住民税・ふるさと納税' });
+	await residentPanel.locator('#resident-total-income').fill('4000000');
+	await residentPanel.locator('#resident-deductions').fill('600000');
+	await residentPanel.locator('#resident-furusato').fill('50000');
+	await residentPanel.getByRole('button', { name: '計算する' }).click();
+	await expect(residentPanel.getByText('2025 年分 住民税・ふるさと納税の計算結果')).toBeVisible();
+	await expect(residentPanel.getByText('ふるさと納税 推定上限額（目安）')).toBeVisible();
+	await expect(residentPanel.getByRole('heading', { name: '根拠' })).toBeVisible();
+});

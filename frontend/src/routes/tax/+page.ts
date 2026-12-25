@@ -5,7 +5,12 @@ import type { PageLoad } from './$types';
 export const load: PageLoad = async ({ url }) => {
 	const tabParam = url.searchParams.get('tab');
 	const tab: TaxTab =
-		tabParam === 'foreign' ? 'foreign' : tabParam === 'securities' ? 'securities' : 'income';
+		tabParam === 'foreign' ||
+		tabParam === 'securities' ||
+		tabParam === 'consumption' ||
+		tabParam === 'resident'
+			? tabParam
+			: 'income';
 	const yearText = url.searchParams.get('year') ?? '';
 	const year = /^\d{4}$/.test(yearText) ? Number(yearText) : DEFAULT_TAX_YEAR;
 	if (tab === 'securities') {
