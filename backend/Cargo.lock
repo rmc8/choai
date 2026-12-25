@@ -488,7 +488,7 @@ dependencies = [
 
 [[package]]
 name = "choai-api"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -509,7 +509,7 @@ dependencies = [
 
 [[package]]
 name = "choai-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "choai-api",
  "choai-core",
@@ -522,7 +522,7 @@ dependencies = [
 
 [[package]]
 name = "choai-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "csv",
  "encoding_rs",
@@ -535,7 +535,7 @@ dependencies = [
 
 [[package]]
 name = "choai-desktop"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "choai-api",
  "serde_json",
@@ -545,7 +545,7 @@ dependencies = [
 
 [[package]]
 name = "choai-mcp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "choai-core",
  "choai-store",
@@ -558,7 +558,7 @@ dependencies = [
 
 [[package]]
 name = "choai-store"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "choai-core",
  "encoding_rs",
