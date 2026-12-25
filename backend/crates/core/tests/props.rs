@@ -539,6 +539,7 @@ proptest! {
             income: std::slice::from_ref(&dividend),
             reporting: &[(1, AccountReporting::Report)],
             dividend_taxation: &[],
+            dividend_method: choai_core::securities::DividendTaxationMethod::Separate,
             carryover_losses: &carryovers,
         })
         .unwrap();
@@ -578,4 +579,89 @@ proptest! {
         prop_assert!(!result.disclaimer.is_empty());
     }
 
+}
+
+proptest! {
+    #[test]
+    fn foreign_tax_credit_invariants(
+        income_tax in 0_i64..10_000_000,
+        reconstruction in 0_i64..300_000,
+        total_income in 1_i64..50_000_000,
+        foreign_income in 0_i64..60_000_000,
+        foreign_tax in 0_i64..2_000_000,
+    ) {
+        let input = choai_core::tax::ForeignTaxCreditInput {
+            tax_year: TaxYear::new(2026).unwrap(),
+            income_tax_before_credit: Yen::new(income_tax),
+            reconstruction_tax_before_credit: Yen::new(reconstruction),
+            total_income_amount: Yen::new(total_income),
+            foreign_income: Yen::new(foreign_income),
+            foreign_tax_paid: Yen::new(foreign_tax),
+            local_tax_residence: choai_core::tax::LocalTaxResidence::NonDesignatedCity,
+            carryovers: &[],
+        };
+        let result = choai_core::tax::calculate_foreign_tax_credit(&input).unwrap();
+        prop_assert!(result.adjusted_foreign_income.as_i64() <= total_income);
+        prop_assert!(result.income_tax_limit.as_i64() <= income_tax);
+        prop_assert!(result.reconstruction_tax_limit.as_i64() <= reconstruction);
+        prop_assert_eq!(
+            result.local_tax_limit.as_i64(),
+            result.prefectural_tax_limit.as_i64() + result.municipal_tax_limit.as_i64()
+        );
+        prop_assert!(result.income_tax_credit.as_i64() <= result.income_tax_limit.as_i64());
+        prop_assert!(
+            result.reconstruction_tax_credit.as_i64()
+                <= result.reconstruction_tax_limit.as_i64()
+        );
+        prop_assert!(result.prefectural_tax_credit.as_i64() <= result.prefectural_tax_limit.as_i64());
+        prop_assert!(result.municipal_tax_credit.as_i64() <= result.municipal_tax_limit.as_i64());
+        let primary = result.income_tax_credit.as_i64()
+            + result.reconstruction_tax_credit.as_i64()
+            + result.prefectural_tax_credit.as_i64()
+            + result.municipal_tax_credit.as_i64();
+        prop_assert!(primary <= foreign_tax);
+        prop_assert_eq!(primary + result.excess_current_year.as_i64(), foreign_tax);
+        let years: Vec<i32> = result.carryover_out.iter().map(|row| row.year.year()).collect();
+        prop_assert!(years.windows(2).all(|pair| pair[0] < pair[1]));
+        prop_assert!(result.carryover_out.iter().all(|row| !row.is_zero()));
+        prop_assert!(result.income_margin_current_year.as_i64() >= 0);
+        prop_assert!(result.prefectural_margin_current_year.as_i64() >= 0);
+        prop_assert!(result.municipal_margin_current_year.as_i64() >= 0);
+    }
+
+    #[test]
+    fn foreign_tax_carryover_never_exceeds_sources(
+        excess in 0_i64..500_000,
+        income_margin in 0_i64..500_000,
+        local_margin in 0_i64..200_000,
+        foreign_tax in 0_i64..1_500_000,
+        income_tax in 0_i64..3_000_000,
+    ) {
+        let prior = choai_core::tax::ForeignTaxCarryover {
+            year: TaxYear::new(2025).unwrap(),
+            excess: Yen::new(excess),
+            income_margin: Yen::new(income_margin),
+            prefectural_margin: Yen::new(local_margin),
+            municipal_margin: Yen::new(local_margin),
+        };
+        let input = choai_core::tax::ForeignTaxCreditInput {
+            tax_year: TaxYear::new(2026).unwrap(),
+            income_tax_before_credit: Yen::new(income_tax),
+            reconstruction_tax_before_credit: Yen::new(income_tax / 50),
+            total_income_amount: Yen::new(5_000_000),
+            foreign_income: Yen::new(5_000_000),
+            foreign_tax_paid: Yen::new(foreign_tax),
+            local_tax_residence: choai_core::tax::LocalTaxResidence::NonDesignatedCity,
+            carryovers: std::slice::from_ref(&prior),
+        };
+        let result = choai_core::tax::calculate_foreign_tax_credit(&input).unwrap();
+        prop_assert!(result.carried_income_tax_credit.as_i64() <= income_margin + excess);
+        prop_assert!(
+            result.carried_prefectural_tax_credit.as_i64()
+                + result.carried_municipal_tax_credit.as_i64()
+                <= local_margin * 2 + excess
+        );
+        prop_assert!(result.excess_current_year.as_i64() >= 0);
+        prop_assert!(result.carryover_out.iter().all(|row| !row.is_zero()));
+    }
 }

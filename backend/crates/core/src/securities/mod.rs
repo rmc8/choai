@@ -21,8 +21,8 @@ pub use disposal::{
 };
 pub use dividend::{
     CarryoverLoss, CarryoverUsed, DividendBreakdown, DividendGroup, DividendTaxation,
-    DividendTaxationEntry, ListedSecuritiesTaxInput, ListedSecuritiesTaxResult,
-    calculate_listed_securities_tax,
+    DividendTaxationEntry, DividendTaxationMethod, ListedSecuritiesTaxInput,
+    ListedSecuritiesTaxResult, calculate_listed_securities_tax,
 };
 pub use fx::{FxConversion, RecordKind, allowed_rate_kinds, to_yen};
 pub use income::{NewSecuritiesIncome, SecuritiesIncome};

@@ -58,6 +58,7 @@ pub fn verify_ledger(conn: &Connection) -> Result<VerificationReport, StoreError
     )?;
     check_orphan_lines(conn, &mut issues)?;
     check_securities_carryovers(conn, &mut issues)?;
+    check_foreign_tax_carryovers(conn, &mut issues)?;
     check_asset_orphans(conn, &mut issues)?;
     check_depreciation_journals(conn, &assets, &posts, &mut issues)?;
     check_audit_log(conn, &mut issues)?;
@@ -130,6 +131,74 @@ fn check_securities_carryovers(
                 VerifyCode::SecuritiesCarryoverExpired,
                 subject,
                 format!("3 年を超えた繰越損失の残高が残っています: year={year}, latest={latest}"),
+            );
+        }
+    }
+    Ok(())
+}
+
+fn check_foreign_tax_carryovers(
+    conn: &Connection,
+    issues: &mut Vec<VerifyIssue>,
+) -> Result<(), StoreError> {
+    let mut stmt = conn.prepare(
+        "SELECT tax_year, excess, income_margin, prefectural_margin, municipal_margin
+         FROM foreign_tax_carryovers ORDER BY tax_year",
+    )?;
+    let rows = stmt.query_map([], |row| {
+        Ok((
+            row.get::<_, i64>(0)?,
+            row.get::<_, i64>(1)?,
+            row.get::<_, i64>(2)?,
+            row.get::<_, i64>(3)?,
+            row.get::<_, i64>(4)?,
+        ))
+    })?;
+    let mut entries = Vec::new();
+    for row in rows {
+        entries.push(row?);
+    }
+    let latest_year = entries
+        .iter()
+        .filter(|(year, excess, income, pref, muni)| {
+            (1..=9999).contains(year)
+                && *excess >= 0
+                && *income >= 0
+                && *pref >= 0
+                && *muni >= 0
+                && (*excess > 0 || *income > 0 || *pref > 0 || *muni > 0)
+        })
+        .map(|(year, ..)| *year)
+        .max();
+    for (year, excess, income, pref, muni) in entries {
+        let subject = format!("foreign_tax_carryover:{year}");
+        if !(1..=9999).contains(&year)
+            || excess < 0
+            || income < 0
+            || pref < 0
+            || muni < 0
+            || (excess == 0 && income == 0 && pref == 0 && muni == 0)
+        {
+            push(
+                issues,
+                VerifyCode::ForeignTaxCarryoverInvalid,
+                subject,
+                format!(
+                    "外国税額控除の繰越残高が不正です: year={year}, excess={excess}, income={income}, prefectural={pref}, municipal={muni}"
+                ),
+            );
+            continue;
+        }
+        if let Some(latest) = latest_year
+            && year < latest - 3
+        {
+            push(
+                issues,
+                VerifyCode::ForeignTaxCarryoverExpired,
+                subject,
+                format!(
+                    "3 年を超えた外国税額控除の繰越残高が残っています: year={year}, latest={latest}"
+                ),
             );
         }
     }

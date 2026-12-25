@@ -236,4 +236,36 @@ impl Db {
     pub fn delete_securities_carryover(&self, year: i32) -> Result<(), StoreError> {
         self.with_conn(|conn| crate::securities::delete_loss_carryover(conn, year))
     }
+
+    /// 外国税額控除の繰越残高一覧を年昇順で返す。
+    ///
+    /// # Errors
+    ///
+    /// クエリまたは保存値の変換に失敗した場合。
+    pub fn list_foreign_tax_carryovers(
+        &self,
+    ) -> Result<Vec<choai_core::tax::ForeignTaxCarryover>, StoreError> {
+        self.with_conn(crate::securities::list_foreign_tax_carryovers)
+    }
+
+    /// 外国税額控除の繰越残高を登録・更新する（年分キー）。
+    ///
+    /// # Errors
+    ///
+    /// 金額が負・全項目 0、`SQLite` エラー。
+    pub fn upsert_foreign_tax_carryover(
+        &self,
+        carryover: &choai_core::tax::ForeignTaxCarryover,
+    ) -> Result<choai_core::tax::ForeignTaxCarryover, StoreError> {
+        self.with_conn(|conn| crate::securities::upsert_foreign_tax_carryover(conn, carryover))
+    }
+
+    /// 外国税額控除の繰越残高を削除する。
+    ///
+    /// # Errors
+    ///
+    /// 残高が無い、`SQLite` エラー。
+    pub fn delete_foreign_tax_carryover(&self, year: i32) -> Result<(), StoreError> {
+        self.with_conn(|conn| crate::securities::delete_foreign_tax_carryover(conn, year))
+    }
 }

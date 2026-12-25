@@ -81,6 +81,21 @@ pub enum DividendTaxation {
     Omit,
 }
 
+/// 申告する上場株式等の配当等の課税方法（法令どおり全額について一括選択・No.1331）。
+///
+/// `Separate` は申告分離課税、`General` は総合課税（配当控除の対象）。
+/// 申告不要は口座単位の [`DividendTaxation::Omit`]。利子所得は総合課税を選択できない。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum DividendTaxationMethod {
+    /// 申告分離課税（15.315%）。
+    #[default]
+    Separate,
+    /// 総合課税（累進税率・配当控除）。
+    General,
+}
+
 /// 口座ごとの配当等の課税方法。指定のない口座は [`DividendTaxation::Separate`]。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DividendTaxationEntry {
@@ -121,6 +136,8 @@ pub struct DividendGroup {
     pub taxation: DividendTaxation,
     /// 申告対象か（NISA・申告不要・元本払戻金は `false`）。
     pub reported: bool,
+    /// 総合課税選択で総所得金額に算入されるか。
+    pub general: bool,
     /// 円換算した収入金額（TTM）の合計。
     pub gross_amount: Yen,
     /// 国内源泉徴収税額の合計（申告対象か NISA 以外は 0）。
@@ -146,8 +163,16 @@ pub struct DividendBreakdown {
     pub special_returns: Yen,
     /// 申告対象の国内源泉徴収税額の合計（円）。
     pub withholding_tax: Yen,
-    /// 申告対象の外国源泉税の円換算合計（円。控除は 2c）。
+    /// 申告対象の外国源泉税の円換算合計（円）。
     pub foreign_tax: Yen,
+    /// 総合課税選択分の国内株式の剰余金配当等（円）。
+    pub general_stock_dividends: Yen,
+    /// 総合課税選択分の証券投資信託の収益の分配（円）。
+    pub general_fund_distributions: Yen,
+    /// 総合課税選択分の外国法人の配当等（円。配当控除対象外）。
+    pub general_foreign_dividends: Yen,
+    /// 総合課税選択分の配当所得合計（円）。
+    pub general_dividend_income: Yen,
 }
 
 /// 上場株式等の計算入力。DB に依存しない。
@@ -169,6 +194,8 @@ pub struct ListedSecuritiesTaxInput<'a> {
     pub reporting: &'a [(i64, AccountReporting)],
     /// 配当・利子の口座ごとの課税方法（未指定は `Separate`）。
     pub dividend_taxation: &'a [DividendTaxationEntry],
+    /// 申告する上場株式等の配当等の課税方法（申告対象全額で一括選択。未指定は `Separate`）。
+    pub dividend_method: DividendTaxationMethod,
     /// 前年以前 3 年内の譲渡損失の未控除残高。
     pub carryover_losses: &'a [CarryoverLoss],
 }
@@ -202,6 +229,9 @@ pub struct ListedSecuritiesTaxResult {
     pub reconstruction_tax: Yen,
     /// 所得税と復興特別所得税の合計（100 円未満切捨て）。
     pub total_tax: Yen,
+    /// 証券記録から算定した国外所得金額（外国上場株式等の申告対象配当等 + 譲渡所得等、
+    /// 合計が負なら 0）。
+    pub foreign_source_income: Yen,
     /// 申告対象の源泉徴収税額（譲渡 + 配当等・利子等）。
     pub withholding_tax: Yen,
     /// 申告納税額（正: 100 円未満切捨て、負: 還付としてそのまま）。
@@ -237,8 +267,14 @@ pub fn calculate_listed_securities_tax(
         income: input.income,
         reporting: input.reporting,
     })?;
-    let (dividends, out_of_year_income) =
-        aggregate_dividends(input.income, year, &accounts, &instruments, &taxation)?;
+    let (dividends, out_of_year_income, dividend_foreign_source) = aggregate_dividends(
+        input.income,
+        year,
+        &accounts,
+        &instruments,
+        &taxation,
+        input.dividend_method,
+    )?;
     validate_omitted_with_loss(&accounts, &taxation, &disposal)?;
     let carryovers = validate_carryovers(input.tax_year, input.carryover_losses)?;
     let flow = offset_and_carryover(
@@ -248,11 +284,19 @@ pub fn calculate_listed_securities_tax(
         &carryovers,
     )?;
     let taxes = compute_taxes(&flow, disposal.reported_withholding_tax, &dividends)?;
+    let mut foreign_source = dividend_foreign_source;
+    for group in &disposal.groups {
+        if group.reported && group.kind == super::types::InstrumentKind::ForeignListedStock {
+            foreign_source = foreign_source.checked_add(group.gain)?;
+        }
+    }
+    let foreign_source_income = foreign_source.max(Yen::ZERO);
     let assumptions = build_assumptions(
         rules,
         input.tax_year,
         out_of_year_income,
         flow.decayed_loss,
+        input.dividend_method,
         &disposal.assumptions,
     );
     Ok(ListedSecuritiesTaxResult {
@@ -269,12 +313,38 @@ pub fn calculate_listed_securities_tax(
         income_tax: taxes.income_tax,
         reconstruction_tax: taxes.reconstruction_tax,
         total_tax: taxes.total_tax,
+        foreign_source_income,
         withholding_tax: taxes.withholding_tax,
         filing_tax: taxes.filing_tax,
         assumptions,
         sources: SOURCES.to_vec(),
         disclaimer: DISCLAIMER,
     })
+}
+
+impl ListedSecuritiesTaxResult {
+    /// 所得税全体への接続サマリーを作る。
+    #[must_use]
+    pub fn to_tax_summary(&self) -> crate::tax::SecuritiesTaxSummary {
+        crate::tax::SecuritiesTaxSummary {
+            tax_year: self.tax_year,
+            rsu_salary_revenue: self.disposal.rsu_salary_revenue,
+            general_dividends: crate::tax::GeneralDividendIncome {
+                domestic_stock: self.dividends.general_stock_dividends,
+                fund_distribution: self.dividends.general_fund_distributions,
+                foreign: self.dividends.general_foreign_dividends,
+            },
+            separate_listed_gain_before: self.disposal.listed_gain,
+            separate_listed_gain_after: self.listed_gain_after,
+            separate_dividend_before: self.dividends.separate_dividend_income,
+            separate_dividend_after: self.dividend_income_after,
+            separate_interest_before: self.dividends.separate_interest_income,
+            separate_interest_after: self.interest_income_after,
+            reported_withholding_tax: self.withholding_tax,
+            foreign_tax_paid: self.dividends.foreign_tax,
+            foreign_source_income: self.foreign_source_income,
+        }
+    }
 }
 
 fn account_map(accounts: &[SecuritiesAccount]) -> HashMap<i64, &SecuritiesAccount> {
@@ -311,40 +381,66 @@ fn resolve_dividend_taxation(
     Ok(taxation)
 }
 
-/// 収益を口座・銘柄・収益区分ごとに集計する。年分外の収益件数も返す。
-fn aggregate_dividends(
-    income: &[SecuritiesIncome],
-    year: i32,
-    accounts: &HashMap<i64, &SecuritiesAccount>,
-    instruments: &HashMap<i64, &SecuritiesInstrument>,
-    taxation: &HashMap<i64, DividendTaxation>,
-) -> Result<(DividendBreakdown, i64), SecuritiesError> {
-    let mut groups: BTreeMap<(i64, i64, &'static str), DividendGroup> = BTreeMap::new();
-    let mut separate_dividend_income = Yen::ZERO;
-    let mut separate_interest_income = Yen::ZERO;
-    let mut omitted_income = Yen::ZERO;
-    let mut nisa_income = Yen::ZERO;
-    let mut special_returns = Yen::ZERO;
-    let mut withholding_tax = Yen::ZERO;
-    let mut foreign_tax = Yen::ZERO;
-    let mut out_of_year = 0_i64;
-    for item in income {
-        if item.paid_on.year() != year {
-            if item.paid_on.year() > year {
-                out_of_year += 1;
-            }
-            continue;
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DividendRoute {
+    Separate,
+    General,
+}
+
+struct DividendAccum {
+    groups: BTreeMap<(i64, i64, &'static str), DividendGroup>,
+    separate_dividend_income: Yen,
+    separate_interest_income: Yen,
+    general_stock_dividends: Yen,
+    general_fund_distributions: Yen,
+    general_foreign_dividends: Yen,
+    foreign_source: Yen,
+    omitted_income: Yen,
+    nisa_income: Yen,
+    special_returns: Yen,
+    withholding_tax: Yen,
+    foreign_tax: Yen,
+}
+
+impl Default for DividendAccum {
+    fn default() -> Self {
+        Self {
+            groups: BTreeMap::new(),
+            separate_dividend_income: Yen::ZERO,
+            separate_interest_income: Yen::ZERO,
+            general_stock_dividends: Yen::ZERO,
+            general_fund_distributions: Yen::ZERO,
+            general_foreign_dividends: Yen::ZERO,
+            foreign_source: Yen::ZERO,
+            omitted_income: Yen::ZERO,
+            nisa_income: Yen::ZERO,
+            special_returns: Yen::ZERO,
+            withholding_tax: Yen::ZERO,
+            foreign_tax: Yen::ZERO,
         }
+    }
+}
+
+impl DividendAccum {
+    fn add_item(
+        &mut self,
+        item: &SecuritiesIncome,
+        accounts: &HashMap<i64, &SecuritiesAccount>,
+        instruments: &HashMap<i64, &SecuritiesInstrument>,
+        taxation: &HashMap<i64, DividendTaxation>,
+        method: DividendTaxationMethod,
+    ) -> Result<(), SecuritiesError> {
         let account = accounts
             .get(&item.account_id)
             .ok_or(SecuritiesError::UnknownAccount {
                 account_id: item.account_id,
             })?;
-        if !instruments.contains_key(&item.instrument_id) {
-            return Err(SecuritiesError::UnknownInstrument {
-                instrument_id: item.instrument_id,
-            });
-        }
+        let instrument =
+            instruments
+                .get(&item.instrument_id)
+                .ok_or(SecuritiesError::UnknownInstrument {
+                    instrument_id: item.instrument_id,
+                })?;
         let selected = taxation
             .get(&item.account_id)
             .copied()
@@ -352,29 +448,27 @@ fn aggregate_dividends(
         let is_nisa = account.kind == AccountKind::Nisa;
         let is_special = item.kind == IncomeKind::SpecialReturn;
         let reported = !is_nisa && !is_special && selected == DividendTaxation::Separate;
+        let general = reported
+            && item.kind != IncomeKind::Interest
+            && method == DividendTaxationMethod::General;
         if is_special {
-            special_returns = special_returns.checked_add(item.yen_gross_amount)?;
+            self.special_returns = self.special_returns.checked_add(item.yen_gross_amount)?;
         }
         if is_nisa {
-            nisa_income = nisa_income.checked_add(item.yen_gross_amount)?;
+            self.nisa_income = self.nisa_income.checked_add(item.yen_gross_amount)?;
         } else if !is_special && !reported {
-            omitted_income = omitted_income.checked_add(item.yen_gross_amount)?;
+            self.omitted_income = self.omitted_income.checked_add(item.yen_gross_amount)?;
         }
         if reported {
-            match item.kind {
-                IncomeKind::Interest => {
-                    separate_interest_income =
-                        separate_interest_income.checked_add(item.yen_gross_amount)?;
-                }
-                _ => {
-                    separate_dividend_income =
-                        separate_dividend_income.checked_add(item.yen_gross_amount)?;
-                }
-            }
-            withholding_tax = withholding_tax.checked_add(item.withholding_tax)?;
-            foreign_tax = foreign_tax.checked_add(item.yen_foreign_tax)?;
+            let route = if general {
+                DividendRoute::General
+            } else {
+                DividendRoute::Separate
+            };
+            self.route_reported(item, instrument.kind, route)?;
         }
-        let entry = groups
+        let entry = self
+            .groups
             .entry((item.account_id, item.instrument_id, item.kind.as_str()))
             .or_insert(DividendGroup {
                 account_id: item.account_id,
@@ -386,6 +480,7 @@ fn aggregate_dividends(
                     selected
                 },
                 reported,
+                general,
                 gross_amount: Yen::ZERO,
                 withholding_tax: Yen::ZERO,
                 foreign_tax: Yen::ZERO,
@@ -395,20 +490,102 @@ fn aggregate_dividends(
             entry.withholding_tax = entry.withholding_tax.checked_add(item.withholding_tax)?;
             entry.foreign_tax = entry.foreign_tax.checked_add(item.yen_foreign_tax)?;
         }
+        Ok(())
     }
-    Ok((
-        DividendBreakdown {
-            groups: groups.into_values().collect(),
-            separate_dividend_income,
-            separate_interest_income,
-            omitted_income,
-            nisa_income,
-            special_returns,
-            withholding_tax,
-            foreign_tax,
-        },
-        out_of_year,
-    ))
+
+    fn route_reported(
+        &mut self,
+        item: &SecuritiesIncome,
+        kind: super::types::InstrumentKind,
+        route: DividendRoute,
+    ) -> Result<(), SecuritiesError> {
+        if item.kind == IncomeKind::Interest {
+            self.separate_interest_income = self
+                .separate_interest_income
+                .checked_add(item.yen_gross_amount)?;
+        } else if route == DividendRoute::General {
+            match kind {
+                super::types::InstrumentKind::ListedStock => {
+                    self.general_stock_dividends = self
+                        .general_stock_dividends
+                        .checked_add(item.yen_gross_amount)?;
+                }
+                super::types::InstrumentKind::MutualFund => {
+                    self.general_fund_distributions = self
+                        .general_fund_distributions
+                        .checked_add(item.yen_gross_amount)?;
+                }
+                super::types::InstrumentKind::ForeignListedStock => {
+                    self.general_foreign_dividends = self
+                        .general_foreign_dividends
+                        .checked_add(item.yen_gross_amount)?;
+                }
+                _ => {
+                    self.separate_dividend_income = self
+                        .separate_dividend_income
+                        .checked_add(item.yen_gross_amount)?;
+                }
+            }
+        } else {
+            self.separate_dividend_income = self
+                .separate_dividend_income
+                .checked_add(item.yen_gross_amount)?;
+        }
+        self.withholding_tax = self.withholding_tax.checked_add(item.withholding_tax)?;
+        self.foreign_tax = self.foreign_tax.checked_add(item.yen_foreign_tax)?;
+        if kind == super::types::InstrumentKind::ForeignListedStock {
+            self.foreign_source = self.foreign_source.checked_add(item.yen_gross_amount)?;
+        }
+        Ok(())
+    }
+
+    fn finish(self) -> Result<(DividendBreakdown, Yen), SecuritiesError> {
+        let general_dividend_income = self
+            .general_stock_dividends
+            .checked_add(self.general_fund_distributions)?
+            .checked_add(self.general_foreign_dividends)?;
+        Ok((
+            DividendBreakdown {
+                groups: self.groups.into_values().collect(),
+                separate_dividend_income: self.separate_dividend_income,
+                separate_interest_income: self.separate_interest_income,
+                omitted_income: self.omitted_income,
+                nisa_income: self.nisa_income,
+                special_returns: self.special_returns,
+                withholding_tax: self.withholding_tax,
+                foreign_tax: self.foreign_tax,
+                general_stock_dividends: self.general_stock_dividends,
+                general_fund_distributions: self.general_fund_distributions,
+                general_foreign_dividends: self.general_foreign_dividends,
+                general_dividend_income,
+            },
+            self.foreign_source,
+        ))
+    }
+}
+
+/// 収益を口座・銘柄・収益区分ごとに集計する。年分外の収益件数も返す。
+fn aggregate_dividends(
+    income: &[SecuritiesIncome],
+    year: i32,
+    accounts: &HashMap<i64, &SecuritiesAccount>,
+    instruments: &HashMap<i64, &SecuritiesInstrument>,
+    taxation: &HashMap<i64, DividendTaxation>,
+    method: DividendTaxationMethod,
+) -> Result<(DividendBreakdown, i64, Yen), SecuritiesError> {
+    let mut accum = DividendAccum::default();
+    let mut out_of_year = 0_i64;
+    for item in income {
+        if item.paid_on.year() != year {
+            if item.paid_on.year() > year {
+                out_of_year += 1;
+            }
+            continue;
+        }
+        accum.add_item(item, accounts, instruments, taxation, method)?;
+    }
+    let (breakdown, foreign_source) = accum.finish()?;
+    Ok((breakdown, out_of_year, foreign_source))
 }
 
 /// 申告対象の譲渡損失がある特定口座（源泉徴収あり）の配当等を申告不要にすることはできない
@@ -616,6 +793,7 @@ fn build_assumptions(
     tax_year: TaxYear,
     out_of_year_income: i64,
     decayed_loss: Yen,
+    dividend_method: DividendTaxationMethod,
     disposal_assumptions: &[String],
 ) -> Vec<String> {
     let mut assumptions = vec![
@@ -637,8 +815,17 @@ fn build_assumptions(
         "負債利子の控除は行わない（必要経費 0）".to_owned(),
         "課税標準は 1,000 円未満切捨て、所得税 15%、復興特別所得税 2.1%（1 円未満切捨て）、合計と申告納税額（納付）は 100 円未満切捨て、還付はそのまま"
             .to_owned(),
-        "総合課税（累進税率・配当控除）・外国税額控除・住民税 5%・申告書欄マッピングは含まない"
+        "総合課税の税額・配当控除・外国税額控除・住民税 5%・申告書欄マッピングは含まない（所得税全体への接続は calculate_income_tax_with_securities）"
             .to_owned(),
+        match dividend_method {
+            DividendTaxationMethod::Separate => {
+                "上場株式等の配当等は申告分離課税を選択（配当控除なし）".to_owned()
+            }
+            DividendTaxationMethod::General => {
+                "上場株式等の配当等は総合課税を選択（配当控除は接続計算で適用。利子所得は申告分離のまま）"
+                    .to_owned()
+            }
+        },
     ];
     assumptions.extend(disposal_assumptions.iter().cloned());
     assumptions

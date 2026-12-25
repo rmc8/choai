@@ -283,3 +283,202 @@ fn overflow_is_reported() {
         TaxError::Kernel(KernelError::Overflow)
     );
 }
+
+fn securities(year: i32) -> crate::tax::SecuritiesTaxSummary {
+    crate::tax::SecuritiesTaxSummary {
+        tax_year: TaxYear::new(year).unwrap(),
+        rsu_salary_revenue: Yen::ZERO,
+        general_dividends: crate::tax::GeneralDividendIncome::default(),
+        separate_listed_gain_before: Yen::ZERO,
+        separate_listed_gain_after: Yen::ZERO,
+        separate_dividend_before: Yen::ZERO,
+        separate_dividend_after: Yen::ZERO,
+        separate_interest_before: Yen::ZERO,
+        separate_interest_after: Yen::ZERO,
+        reported_withholding_tax: Yen::ZERO,
+        foreign_tax_paid: Yen::ZERO,
+        foreign_source_income: Yen::ZERO,
+    }
+}
+
+fn extra() -> crate::tax::ForeignTaxCreditExtra {
+    crate::tax::ForeignTaxCreditExtra::default()
+}
+
+#[test]
+fn rsu_salary_revenue_matches_direct_salary_input() {
+    let mut direct = minimal_input(2025);
+    direct.salary_revenue = Yen::new(4_000_000);
+    let expected = calculate_income_tax(&direct).unwrap();
+
+    let mut input = minimal_input(2025);
+    input.salary_revenue = Yen::new(3_000_000);
+    let mut summary = securities(2025);
+    summary.rsu_salary_revenue = Yen::new(1_000_000);
+    let result = calculate_income_tax_with_securities(&input, &summary, &extra(), &[]).unwrap();
+
+    assert_eq!(result.income.salary_revenue, Yen::new(4_000_000));
+    assert_eq!(result.income.salary_income, expected.income.salary_income);
+    assert_eq!(result.taxable_income, expected.taxable_income);
+    assert_eq!(result.base_income_tax, expected.base_income_tax);
+    assert_eq!(result.total_tax, expected.total_tax);
+    assert_eq!(result.filing_tax, expected.filing_tax);
+    assert_eq!(result.dividend_credit, Yen::ZERO);
+    assert_eq!(result.separate_income_tax, Yen::ZERO);
+}
+
+#[test]
+fn general_dividends_are_taxed_and_get_dividend_credit() {
+    let input = minimal_input(2025);
+    let mut summary = securities(2025);
+    summary.general_dividends.domestic_stock = Yen::new(20_000_000);
+    let result = calculate_income_tax_with_securities(&input, &summary, &extra(), &[]).unwrap();
+
+    assert_eq!(result.income.total_income, Yen::new(20_000_000));
+    assert_eq!(result.deductions.basic, Yen::new(580_000));
+    assert_eq!(result.taxable_income, Yen::new(19_420_000));
+    assert_eq!(result.marginal_rate_percent, 40);
+    assert_eq!(result.comprehensive_income_tax, Yen::new(4_972_000));
+    // 課税総所得金額等 19,420,000 → パターン4（S×5%）ではなくパターン3?
+    // T=19,420,000、F=0、T−S−F=−580,000 <= 10,000,000 → パターン3:
+    // B = 19,420,000 − 10,000,000 = 9,420,000、S のうち 9,420,000×5% + 残り 10,580,000×10%。
+    assert_eq!(result.dividend_credit, Yen::new(1_529_000));
+    assert_eq!(result.base_income_tax, Yen::new(4_972_000 - 1_529_000));
+    assert_eq!(result.reconstruction_tax, Yen::new(72_303));
+    assert_eq!(result.total_tax, Yen::new(3_515_300));
+    assert_eq!(result.foreign_tax_credit.income_tax_credit, Yen::ZERO);
+    assert!(
+        result
+            .sources
+            .iter()
+            .any(|source| source.law.contains("No.1250"))
+    );
+}
+
+#[test]
+fn separate_income_and_withholding_are_summed() {
+    let mut input = minimal_input(2025);
+    input.withholding_tax = Yen::new(10_000);
+    let mut summary = securities(2025);
+    summary.separate_listed_gain_before = Yen::new(1_500_000);
+    summary.separate_listed_gain_after = Yen::new(1_500_000);
+    summary.separate_dividend_before = Yen::new(200_000);
+    summary.separate_dividend_after = Yen::new(200_000);
+    summary.separate_interest_before = Yen::new(100_000);
+    summary.separate_interest_after = Yen::new(100_000);
+    summary.reported_withholding_tax = Yen::new(50_000);
+    let result = calculate_income_tax_with_securities(&input, &summary, &extra(), &[]).unwrap();
+
+    assert_eq!(result.separate_taxable_base, Yen::new(1_800_000));
+    assert_eq!(result.separate_income_tax, Yen::new(270_000));
+    assert_eq!(result.base_income_tax, Yen::new(270_000));
+    assert_eq!(result.reconstruction_tax, Yen::new(5_670));
+    assert_eq!(result.total_tax, Yen::new(275_600));
+    assert_eq!(result.total_withholding_tax, Yen::new(60_000));
+    // 275,600 − 60,000 = 215,600。
+    assert_eq!(result.filing_tax, Yen::new(215_600));
+}
+
+#[test]
+fn foreign_tax_credit_integrates_with_income_tax() {
+    let input = minimal_input(2025);
+    let mut summary = securities(2025);
+    summary.separate_listed_gain_before = Yen::new(10_000_000);
+    summary.separate_listed_gain_after = Yen::new(10_000_000);
+    summary.foreign_source_income = Yen::new(5_000_000);
+    summary.foreign_tax_paid = Yen::new(100_000);
+    let result = calculate_income_tax_with_securities(&input, &summary, &extra(), &[]).unwrap();
+
+    assert_eq!(result.base_income_tax, Yen::new(1_500_000));
+    assert_eq!(result.reconstruction_tax, Yen::new(31_500));
+    assert_eq!(
+        result.foreign_tax_credit.income_tax_limit,
+        Yen::new(750_000)
+    );
+    assert_eq!(
+        result.foreign_tax_credit.reconstruction_tax_limit,
+        Yen::new(15_750)
+    );
+    assert_eq!(
+        result.foreign_tax_credit.income_tax_credit,
+        Yen::new(100_000)
+    );
+    assert_eq!(result.total_tax, Yen::new(1_431_500));
+    assert_eq!(result.filing_tax, Yen::new(1_431_500));
+    assert!(
+        result
+            .sources
+            .iter()
+            .any(|source| source.law.contains("No.1240"))
+    );
+    // 出典は重複しない。
+    let mut laws: Vec<&str> = result.sources.iter().map(|source| source.law).collect();
+    laws.sort_unstable();
+    let before = laws.len();
+    laws.dedup();
+    assert_eq!(laws.len(), before);
+}
+
+#[test]
+fn securities_year_mismatch_is_rejected() {
+    let input = minimal_input(2025);
+    let summary = securities(2026);
+    let error = calculate_income_tax_with_securities(&input, &summary, &extra(), &[]).unwrap_err();
+    assert_eq!(
+        error,
+        TaxError::SecuritiesTaxYearMismatch {
+            securities_year: 2026,
+            tax_year: 2025,
+        }
+    );
+}
+
+#[test]
+fn negative_securities_summary_is_rejected() {
+    let input = minimal_input(2025);
+    let mut summary = securities(2025);
+    summary.rsu_salary_revenue = Yen::new(-1);
+    let error = calculate_income_tax_with_securities(&input, &summary, &extra(), &[]).unwrap_err();
+    assert_eq!(
+        error,
+        TaxError::NegativeAmount {
+            field: "securities.rsu_salary_revenue",
+            value: Yen::new(-1),
+        }
+    );
+}
+
+#[test]
+fn carryover_credit_is_applied_to_income_tax_with_securities() {
+    let input = minimal_input(2025);
+    let mut summary = securities(2025);
+    summary.separate_listed_gain_before = Yen::new(10_000_000);
+    summary.separate_listed_gain_after = Yen::new(10_000_000);
+    summary.foreign_source_income = Yen::new(5_000_000);
+    // 全限度 990,750（所得税 750,000 + 復興 15,750 + 地方税 225,000）を
+    // 1,005,000 が超過 → 超過額 14,250 を前年所得税余裕 20,000 から充当。
+    summary.foreign_tax_paid = Yen::new(1_005_000);
+    let carryovers = [crate::tax::ForeignTaxCarryover {
+        year: TaxYear::new(2024).unwrap(),
+        excess: Yen::ZERO,
+        income_margin: Yen::new(20_000),
+        prefectural_margin: Yen::ZERO,
+        municipal_margin: Yen::ZERO,
+    }];
+    let result =
+        calculate_income_tax_with_securities(&input, &summary, &extra(), &carryovers).unwrap();
+
+    assert_eq!(
+        result.foreign_tax_credit.income_tax_credit,
+        Yen::new(750_000)
+    );
+    assert_eq!(
+        result.foreign_tax_credit.carried_income_tax_credit,
+        Yen::new(14_250)
+    );
+    assert_eq!(result.foreign_tax_credit.excess_current_year, Yen::ZERO);
+    // 所得税 1,500,000 − (750,000 + 14,250) = 735,750。
+    // 復興 31,500 − 15,750 = 15,750。合計 751,500。
+    assert_eq!(result.total_tax, Yen::new(751_500));
+    assert_eq!(result.filing_tax, Yen::new(751_500));
+}

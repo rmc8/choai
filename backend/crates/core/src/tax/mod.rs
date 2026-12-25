@@ -9,6 +9,8 @@
 
 mod calculate;
 mod deductions;
+mod foreign;
+mod portfolio;
 mod reiwa7;
 mod reiwa8;
 mod rules;
@@ -19,11 +21,15 @@ use thiserror::Error;
 
 use crate::{KernelError, Yen};
 
-pub use calculate::calculate_income_tax;
+pub use calculate::{calculate_income_tax, calculate_income_tax_with_securities};
+pub use foreign::calculate_foreign_tax_credit;
+pub use portfolio::dividend_credit;
 pub use rules::{TaxRules, rules_for};
 pub use types::{
-    BlueDeduction, DeductionBreakdown, IncomeBreakdown, IncomeTaxInput, LifeInsurancePaid,
-    LifeInsuranceSpecial, MedicalExpenseInput, MedicalMethod, TaxCalculationResult,
+    BlueDeduction, CarryoverUsed, DeductionBreakdown, ForeignTaxCarryover, ForeignTaxCreditExtra,
+    ForeignTaxCreditInput, ForeignTaxCreditResult, GeneralDividendIncome, IncomeBreakdown,
+    IncomeTaxInput, LifeInsurancePaid, LifeInsuranceSpecial, LocalTaxResidence,
+    MedicalExpenseInput, MedicalMethod, SecuritiesTaxSummary, TaxCalculationResult,
 };
 
 /// `tax` のエラー。
@@ -41,6 +47,28 @@ pub enum TaxError {
         /// 入力値。
         value: Yen,
     },
+    /// 証券サマリーの年分が所得税入力と一致しない。
+    #[error("証券サマリーの年分 {securities_year} が所得税の年分 {tax_year} と一致しません")]
+    SecuritiesTaxYearMismatch {
+        /// 証券サマリーの年分。
+        securities_year: i32,
+        /// 所得税入力の年分。
+        tax_year: i32,
+    },
+    /// 外国税額控除の繰越年分が対象年分の前年以前 3 年内にない。
+    #[error("外国税額控除の繰越年 {year} は年分 {tax_year} の前年以前 3 年内にありません")]
+    ForeignTaxCarryoverOutOfRange {
+        /// 繰越年分。
+        year: i32,
+        /// 対象年分。
+        tax_year: i32,
+    },
+    /// 同じ年の外国税額控除の繰越が重複している。
+    #[error("外国税額控除の繰越年が重複しています: {0}")]
+    ForeignTaxCarryoverDuplicate(i32),
+    /// 外国税額控除の繰越が全項目 0。
+    #[error("外国税額控除の繰越が全項目 0 です: {0}")]
+    ForeignTaxCarryoverEmpty(i32),
     /// `kernel` のエラー。
     #[error(transparent)]
     Kernel(#[from] KernelError),

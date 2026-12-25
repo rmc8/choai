@@ -26,6 +26,8 @@ pub struct NewRsuVest {
     pub fx: Option<FxConversion>,
     /// 取得費の円換算のスナップショット（TTS。USD は必須、JPY は `None`）。
     pub cost_fx: Option<FxConversion>,
+    /// 外国源泉徴収税額（元通貨、0 以上。外国上場株式等のみ正値可）。
+    pub foreign_tax: FxAmount,
     /// メモ（任意、256 文字以内）。
     pub memo: Option<String>,
 }
@@ -55,6 +57,10 @@ pub struct RsuVest {
     pub yen_amount: Yen,
     /// 円換算した取得費（TTS）。
     pub yen_cost_amount: Yen,
+    /// 外国源泉徴収税額（元通貨）。
+    pub foreign_tax: FxAmount,
+    /// 円換算した外国源泉徴収税額（給与算入額と同じ TTM レート）。
+    pub yen_foreign_tax: Yen,
     /// メモ。
     pub memo: Option<String>,
 }
@@ -86,14 +92,17 @@ impl RsuVest {
             gross_amount: input.gross_amount,
             fx: input.fx,
             cost_fx: input.cost_fx,
+            foreign_tax: input.foreign_tax,
             yen_amount: Yen::ZERO,
             yen_cost_amount: Yen::ZERO,
+            yen_foreign_tax: Yen::ZERO,
             memo: input.memo,
         };
-        let (yen_amount, yen_cost_amount) = check_rsu(&draft, instrument)?;
+        let (yen_amount, yen_cost_amount, yen_foreign_tax) = check_rsu(&draft, instrument)?;
         Ok(Self {
             yen_amount,
             yen_cost_amount,
+            yen_foreign_tax,
             ..draft
         })
     }
@@ -105,7 +114,7 @@ impl RsuVest {
 pub(crate) fn check_rsu(
     vest: &RsuVest,
     instrument: &SecuritiesInstrument,
-) -> Result<(Yen, Yen), SecuritiesError> {
+) -> Result<(Yen, Yen, Yen), SecuritiesError> {
     if !instrument.kind.allows_rsu() {
         return Err(SecuritiesError::RsuInstrumentNotAllowed(
             instrument.kind.as_str(),
@@ -130,6 +139,24 @@ pub(crate) fn check_rsu(
             value: vest.gross_amount.minor_units(),
         });
     }
+    ensure_currency(vest.foreign_tax.currency(), instrument.currency)?;
+    if vest.foreign_tax.minor_units() < 0 {
+        return Err(SecuritiesError::NegativeAmount {
+            field: "foreign_tax",
+            value: vest.foreign_tax.minor_units(),
+        });
+    }
+    if vest.foreign_tax.minor_units() > 0 && !instrument.kind.is_foreign() {
+        return Err(SecuritiesError::ForeignTaxNotAllowed(
+            instrument.kind.as_str(),
+        ));
+    }
+    if vest.foreign_tax.minor_units() > vest.gross_amount.minor_units() {
+        return Err(SecuritiesError::ForeignTaxExceedsGross {
+            tax: vest.foreign_tax.minor_units(),
+            gross: vest.gross_amount.minor_units(),
+        });
+    }
     check_memo(vest.memo.as_deref())?;
     let yen_amount = to_yen(vest.gross_amount, vest.fx.as_ref(), RecordKind::RsuSalary)?;
     if vest.gross_amount.currency() == crate::Currency::Usd && vest.cost_fx.is_none() {
@@ -140,7 +167,8 @@ pub(crate) fn check_rsu(
         vest.cost_fx.as_ref(),
         RecordKind::RsuCost,
     )?;
-    Ok((yen_amount, yen_cost_amount))
+    let yen_foreign_tax = to_yen(vest.foreign_tax, vest.fx.as_ref(), RecordKind::RsuSalary)?;
+    Ok((yen_amount, yen_cost_amount, yen_foreign_tax))
 }
 
 #[cfg(test)]

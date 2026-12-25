@@ -47,6 +47,7 @@ fn usd_input() -> NewRsuVest {
         gross_amount: FxAmount::new(Currency::Usd, 120_000),
         fx: Some(fx()),
         cost_fx: Some(cost_fx()),
+        foreign_tax: FxAmount::new(Currency::Usd, 0),
         memo: None,
     }
 }
@@ -109,6 +110,7 @@ fn accepts_domestic_rsu() {
         gross_amount: FxAmount::new(Currency::Jpy, 250_000),
         fx: None,
         cost_fx: None,
+        foreign_tax: FxAmount::new(Currency::Jpy, 0),
         memo: None,
     };
     let vest = RsuVest::new(
@@ -232,6 +234,7 @@ fn enforces_rate_kind_for_salary_and_cost() {
         gross_amount: FxAmount::new(Currency::Jpy, 250_000),
         fx: None,
         cost_fx: Some(cost_fx()),
+        foreign_tax: FxAmount::new(Currency::Jpy, 0),
         memo: None,
     };
     input.cost_fx = Some(cost_fx());
@@ -242,4 +245,75 @@ fn enforces_rate_kind_for_salary_and_cost() {
     )
     .unwrap_err();
     assert_eq!(error, SecuritiesError::RateNotAllowed);
+}
+
+#[test]
+fn converts_foreign_tax_with_salary_ttm_rate() {
+    let mut input = usd_input();
+    input.foreign_tax = FxAmount::new(Currency::Usd, 12_000);
+    let vest = RsuVest::new(
+        1,
+        input,
+        &instrument(InstrumentKind::ForeignListedStock, Currency::Usd),
+    )
+    .unwrap();
+    // 120.00 USD × 150.25 (TTM) = 18,030 円。
+    assert_eq!(vest.foreign_tax, FxAmount::new(Currency::Usd, 12_000));
+    assert_eq!(vest.yen_foreign_tax, Yen::new(18_030));
+}
+
+#[test]
+fn rejects_foreign_tax_on_domestic_rsu() {
+    let mut input = NewRsuVest {
+        account_id: 1,
+        instrument_id: 10,
+        vested_on: date("2026-12-23"),
+        shares: 100,
+        fair_value: None,
+        gross_amount: FxAmount::new(Currency::Jpy, 250_000),
+        fx: None,
+        cost_fx: None,
+        foreign_tax: FxAmount::new(Currency::Jpy, 1_000),
+        memo: None,
+    };
+    let err = RsuVest::new(
+        1,
+        input.clone(),
+        &instrument(InstrumentKind::ListedStock, Currency::Jpy),
+    )
+    .unwrap_err();
+    assert_eq!(err, SecuritiesError::ForeignTaxNotAllowed("listed_stock"));
+    input.foreign_tax = FxAmount::new(Currency::Jpy, -1);
+    let err = RsuVest::new(
+        1,
+        input,
+        &instrument(InstrumentKind::ListedStock, Currency::Jpy),
+    )
+    .unwrap_err();
+    assert_eq!(
+        err,
+        SecuritiesError::NegativeAmount {
+            field: "foreign_tax",
+            value: -1
+        }
+    );
+}
+
+#[test]
+fn rejects_foreign_tax_exceeding_gross() {
+    let mut input = usd_input();
+    input.foreign_tax = FxAmount::new(Currency::Usd, 120_001);
+    let err = RsuVest::new(
+        1,
+        input,
+        &instrument(InstrumentKind::ForeignListedStock, Currency::Usd),
+    )
+    .unwrap_err();
+    assert_eq!(
+        err,
+        SecuritiesError::ForeignTaxExceedsGross {
+            tax: 120_001,
+            gross: 120_000
+        }
+    );
 }

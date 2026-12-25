@@ -168,7 +168,7 @@ fn verify_rsu_vest(
         return;
     };
     match check_rsu(vest, instrument) {
-        Ok((yen_amount, yen_cost_amount)) => {
+        Ok((yen_amount, yen_cost_amount, yen_foreign_tax)) => {
             if yen_amount != vest.yen_amount {
                 issues.push(issue(
                     VerifyCode::SecuritiesYenMismatch,
@@ -183,11 +183,22 @@ fn verify_rsu_vest(
             if yen_cost_amount != vest.yen_cost_amount {
                 issues.push(issue(
                     VerifyCode::SecuritiesRsuCostYenMismatch,
-                    subject,
+                    subject.clone(),
                     format!(
                         "取得費が再計算と一致しません: 保存={} 再計算={}",
                         vest.yen_cost_amount.as_i64(),
                         yen_cost_amount.as_i64(),
+                    ),
+                ));
+            }
+            if yen_foreign_tax != vest.yen_foreign_tax {
+                issues.push(issue(
+                    VerifyCode::SecuritiesRsuForeignTaxMismatch,
+                    subject,
+                    format!(
+                        "RSU の外国源泉税の円換算が再計算と一致しません: 保存={} 再計算={}",
+                        vest.yen_foreign_tax.as_i64(),
+                        yen_foreign_tax.as_i64(),
                     ),
                 ));
             }

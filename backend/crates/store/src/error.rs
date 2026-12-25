@@ -139,4 +139,10 @@ pub enum StoreError {
     /// 繰越損失の残高が見つからない。
     #[error("繰越損失の残高が見つかりません: {0}")]
     SecuritiesCarryoverNotFound(i32),
+    /// `tax` の検証・ドメインエラー。
+    #[error(transparent)]
+    Tax(#[from] choai_core::tax::TaxError),
+    /// 外国税額控除の繰越残高が見つからない。
+    #[error("外国税額控除の繰越残高が見つかりません: {0}")]
+    ForeignTaxCarryoverNotFound(i32),
 }

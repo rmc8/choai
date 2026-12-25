@@ -111,6 +111,7 @@ fn usd_rsu(account_id: i64, instrument_id: i64) -> NewRsuVest {
         gross_amount: FxAmount::new(Currency::Usd, 120_000),
         fx: Some(fx(RateKind::Ttm, FxRounding::Floor, 15_025)),
         cost_fx: Some(fx(RateKind::Tts, FxRounding::Floor, 15_000)),
+        foreign_tax: FxAmount::new(Currency::Usd, 0),
         memo: None,
     }
 }
@@ -137,7 +138,7 @@ fn schema_version_is_current() -> Result<(), Box<dyn std::error::Error>> {
     let dir = TempDir::new()?;
     let path = dir.path().join("choai.db");
     let db = Db::open(&path)?;
-    assert_eq!(db.schema_version()?, 7);
+    assert_eq!(db.schema_version()?, 8);
     Ok(())
 }
 
@@ -615,7 +616,7 @@ fn upgrades_v5_database_keeping_legacy_foreign_rows_detectable()
     }
 
     let db = Db::open(&path)?;
-    assert_eq!(db.schema_version()?, 7);
+    assert_eq!(db.schema_version()?, 8);
     let tx = db
         .get_securities_transaction(1)?
         .expect("legacy transaction");
@@ -721,5 +722,121 @@ fn carryovers_save_list_update_delete_and_verify() -> Result<(), Box<dyn std::er
         .find(|issue| issue.code == choai_core::VerifyCode::SecuritiesCarryoverInvalid)
         .expect("invalid carryover issue");
     assert_eq!(invalid.subject, "securities_carryover:2024");
+    Ok(())
+}
+
+#[test]
+fn foreign_tax_carryovers_crud_and_expired_verify() -> Result<(), Box<dyn std::error::Error>> {
+    use choai_core::TaxYear;
+    use choai_core::tax::ForeignTaxCarryover;
+
+    let db = Db::open_in_memory()?;
+    let carryover = ForeignTaxCarryover {
+        year: TaxYear::new(2025)?,
+        excess: Yen::new(10_000),
+        income_margin: Yen::new(20_000),
+        prefectural_margin: Yen::new(3_000),
+        municipal_margin: Yen::new(5_000),
+    };
+    db.upsert_foreign_tax_carryover(&carryover)?;
+    let updated = ForeignTaxCarryover {
+        income_margin: Yen::new(25_000),
+        ..carryover
+    };
+    db.upsert_foreign_tax_carryover(&updated)?;
+    assert_eq!(db.list_foreign_tax_carryovers()?, vec![updated.clone()]);
+
+    // 全項目 0 は拒否、負値も拒否される。
+    let empty = ForeignTaxCarryover {
+        year: TaxYear::new(2025)?,
+        excess: Yen::ZERO,
+        income_margin: Yen::ZERO,
+        prefectural_margin: Yen::ZERO,
+        municipal_margin: Yen::ZERO,
+    };
+    assert!(matches!(
+        db.upsert_foreign_tax_carryover(&empty),
+        Err(StoreError::Tax(
+            choai_core::tax::TaxError::ForeignTaxCarryoverEmpty(2025)
+        ))
+    ));
+    let negative = ForeignTaxCarryover {
+        excess: Yen::new(-1),
+        ..updated
+    };
+    assert!(matches!(
+        db.upsert_foreign_tax_carryover(&negative),
+        Err(StoreError::Tax(
+            choai_core::tax::TaxError::NegativeAmount { .. }
+        ))
+    ));
+
+    // 3 年を超えた残高は verify が expired を報告する。
+    let old = ForeignTaxCarryover {
+        year: TaxYear::new(2020)?,
+        excess: Yen::new(1_000),
+        income_margin: Yen::ZERO,
+        prefectural_margin: Yen::ZERO,
+        municipal_margin: Yen::ZERO,
+    };
+    db.upsert_foreign_tax_carryover(&old)?;
+    let report = db.verify_ledger()?;
+    assert!(
+        report
+            .issues
+            .iter()
+            .any(|issue| issue.code == choai_core::VerifyCode::ForeignTaxCarryoverExpired),
+        "{:?}",
+        report.issues
+    );
+
+    db.delete_foreign_tax_carryover(2020)?;
+    assert!(matches!(
+        db.delete_foreign_tax_carryover(2020),
+        Err(StoreError::ForeignTaxCarryoverNotFound(2020))
+    ));
+    assert_eq!(db.list_foreign_tax_carryovers()?, vec![updated]);
+    Ok(())
+}
+
+#[test]
+fn rsu_foreign_tax_roundtrip_and_tamper_detection() -> Result<(), Box<dyn std::error::Error>> {
+    let db = Db::open_in_memory()?;
+    insert_rate_fixture(&db, RateKind::Ttm, 15_025)?;
+    insert_rate_fixture(&db, RateKind::Tts, 15_000)?;
+    let account =
+        db.insert_securities_account(&account_input("権利確定", "SBI証券", AccountKind::General))?;
+    let vt = db.insert_securities_instrument(&instrument_input(
+        "VT",
+        InstrumentKind::ForeignListedStock,
+        Currency::Usd,
+    ))?;
+    let mut input = usd_rsu(account.id, vt.id);
+    input.foreign_tax = FxAmount::new(Currency::Usd, 12_000);
+    let vest = db.insert_rsu_vest(&input)?;
+    // 120.00 USD × 150.25 (TTM) = 18,030 円。
+    assert_eq!(vest.foreign_tax, FxAmount::new(Currency::Usd, 12_000));
+    assert_eq!(vest.yen_foreign_tax, Yen::new(18_030));
+    let fetched = db.get_rsu_vest(vest.id)?.expect("rsu vest");
+    assert_eq!(fetched.foreign_tax, FxAmount::new(Currency::Usd, 12_000));
+    assert_eq!(fetched.yen_foreign_tax, Yen::new(18_030));
+
+    // 円換算額を改ざんすると verify が検出する。
+    db.with_conn(|conn| {
+        conn.execute(
+            "UPDATE rsu_vests SET yen_foreign_tax = 1 WHERE id = ?1",
+            [vest.id],
+        )?;
+        Ok(())
+    })?;
+    let report = db.verify_ledger()?;
+    assert!(
+        report
+            .issues
+            .iter()
+            .any(|issue| issue.code == choai_core::VerifyCode::SecuritiesRsuForeignTaxMismatch),
+        "{:?}",
+        report.issues
+    );
     Ok(())
 }

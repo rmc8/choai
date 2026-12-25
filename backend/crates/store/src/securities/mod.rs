@@ -12,7 +12,10 @@ mod rsu;
 mod transactions;
 
 pub use accounts::{delete_account, get_account, insert_account, list_accounts};
-pub use carryover::{delete_loss_carryover, list_loss_carryovers, upsert_loss_carryover};
+pub use carryover::{
+    delete_foreign_tax_carryover, delete_loss_carryover, list_foreign_tax_carryovers,
+    list_loss_carryovers, upsert_foreign_tax_carryover, upsert_loss_carryover,
+};
 pub use income::{delete_income, get_income, insert_income, list_income};
 pub use instruments::{delete_instrument, get_instrument, insert_instrument, list_instruments};
 pub use rsu::{delete_rsu_vest, get_rsu_vest, insert_rsu_vest, list_rsu_vests};
@@ -37,7 +40,7 @@ const RSU_SELECT: &str =
     "SELECT id, account_id, instrument_id, vested_on, shares, fair_value_minor, gross_minor,
             currency, fx_rate_date, fx_kind, fx_source, fx_numerator, fx_denominator, fx_rounding,
             cost_fx_rate_date, cost_fx_kind, cost_fx_source, cost_fx_numerator, cost_fx_denominator,
-            cost_fx_rounding, yen_amount, yen_cost_amount, memo
+            cost_fx_rounding, yen_amount, yen_cost_amount, foreign_tax_minor, yen_foreign_tax, memo
      FROM rsu_vests";
 
 type FxRow = (

@@ -31,6 +31,8 @@ type RsuRow = (
     Option<String>,
     i64,
     i64,
+    i64,
+    i64,
     Option<String>,
 );
 
@@ -59,6 +61,8 @@ fn rsu_row(row: &rusqlite::Row<'_>) -> Result<RsuRow, rusqlite::Error> {
         row.get(20)?,
         row.get(21)?,
         row.get(22)?,
+        row.get(23)?,
+        row.get(24)?,
     ))
 }
 
@@ -86,6 +90,8 @@ fn map_rsu_row(row: RsuRow) -> Result<RsuVest, StoreError> {
         cost_fx_rounding,
         yen_amount,
         yen_cost_amount,
+        foreign_tax_minor,
+        yen_foreign_tax,
         memo,
     ) = row;
     let currency = parse_currency(&currency)?;
@@ -115,6 +121,8 @@ fn map_rsu_row(row: RsuRow) -> Result<RsuVest, StoreError> {
         ))?,
         yen_amount: Yen::new(yen_amount),
         yen_cost_amount: Yen::new(yen_cost_amount),
+        foreign_tax: FxAmount::new(currency, foreign_tax_minor),
+        yen_foreign_tax: Yen::new(yen_foreign_tax),
         memo,
     })
 }
@@ -141,8 +149,9 @@ pub fn insert_rsu_vest(conn: &Connection, input: &NewRsuVest) -> Result<RsuVest,
            (account_id, instrument_id, vested_on, shares, fair_value_minor, gross_minor, currency,
             fx_rate_date, fx_kind, fx_source, fx_numerator, fx_denominator, fx_rounding,
             cost_fx_rate_date, cost_fx_kind, cost_fx_source, cost_fx_numerator,
-            cost_fx_denominator, cost_fx_rounding, yen_amount, yen_cost_amount, memo)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)",
+            cost_fx_denominator, cost_fx_rounding, yen_amount, yen_cost_amount,
+            foreign_tax_minor, yen_foreign_tax, memo)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24)",
         params![
             vest.account_id,
             vest.instrument_id,
@@ -165,6 +174,8 @@ pub fn insert_rsu_vest(conn: &Connection, input: &NewRsuVest) -> Result<RsuVest,
             cost_fx.5,
             vest.yen_amount.as_i64(),
             vest.yen_cost_amount.as_i64(),
+            vest.foreign_tax.minor_units(),
+            vest.yen_foreign_tax.as_i64(),
             vest.memo.as_deref(),
         ],
     )?;

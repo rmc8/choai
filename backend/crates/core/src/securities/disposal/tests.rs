@@ -80,6 +80,8 @@ fn jpy_rsu(
         gross_amount: FxAmount::new(Currency::Jpy, gross),
         fx: None,
         cost_fx: None,
+        foreign_tax: FxAmount::new(Currency::Jpy, 0),
+        yen_foreign_tax: Yen::ZERO,
         yen_amount: Yen::new(gross),
         yen_cost_amount: Yen::new(gross),
         memo: None,

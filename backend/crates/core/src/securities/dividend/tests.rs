@@ -89,6 +89,7 @@ struct Case {
     income: Vec<SecuritiesIncome>,
     reporting: Vec<(i64, AccountReporting)>,
     dividend_taxation: Vec<DividendTaxationEntry>,
+    dividend_method: DividendTaxationMethod,
     carryovers: Vec<CarryoverLoss>,
 }
 
@@ -101,6 +102,7 @@ impl Case {
             income: Vec::new(),
             reporting: Vec::new(),
             dividend_taxation: Vec::new(),
+            dividend_method: DividendTaxationMethod::Separate,
             carryovers: Vec::new(),
         }
     }
@@ -115,6 +117,7 @@ impl Case {
             income: &self.income,
             reporting: &self.reporting,
             dividend_taxation: &self.dividend_taxation,
+            dividend_method: self.dividend_method,
             carryover_losses: &self.carryovers,
         })
     }
@@ -588,4 +591,107 @@ fn income_with_unknown_account_or_instrument_is_rejected() {
         case.run(2026).unwrap_err(),
         SecuritiesError::UnknownInstrument { instrument_id: 99 }
     );
+}
+
+#[test]
+fn general_method_routes_reported_dividends_to_general_and_keeps_interest_separate() {
+    let mut case = Case::new(
+        vec![account(1, AccountKind::SpecifiedWithholding)],
+        vec![
+            jpy_instrument(10, InstrumentKind::ListedStock),
+            jpy_instrument(11, InstrumentKind::MutualFund),
+        ],
+    );
+    case.income = vec![
+        income(
+            1,
+            1,
+            10,
+            IncomeKind::Dividend,
+            "2026-03-10",
+            1_000_000,
+            203_150,
+        ),
+        income(
+            2,
+            1,
+            11,
+            IncomeKind::FundDistribution,
+            "2026-04-10",
+            500_000,
+            101_575,
+        ),
+    ];
+    case.dividend_method = DividendTaxationMethod::General;
+    let result = case.run(2026).unwrap();
+    assert_eq!(
+        result.dividends.general_stock_dividends,
+        Yen::new(1_000_000)
+    );
+    assert_eq!(
+        result.dividends.general_fund_distributions,
+        Yen::new(500_000)
+    );
+    assert_eq!(
+        result.dividends.general_dividend_income,
+        Yen::new(1_500_000)
+    );
+    assert_eq!(result.dividends.separate_dividend_income, Yen::ZERO);
+    assert_eq!(result.dividends.separate_interest_income, Yen::ZERO);
+    assert!(result.dividends.groups.iter().all(|group| group.general));
+    // 2b の暫定税額は分離課税分のみ（総合課税分は接続計算で税額を出す）。
+    assert_eq!(result.taxable_base, Yen::ZERO);
+
+    let summary = result.to_tax_summary();
+    assert_eq!(summary.tax_year, year(2026));
+    assert_eq!(
+        summary.general_dividends.domestic_stock,
+        Yen::new(1_000_000)
+    );
+    assert_eq!(
+        summary.general_dividends.fund_distribution,
+        Yen::new(500_000)
+    );
+    assert_eq!(summary.reported_withholding_tax, Yen::new(304_725));
+    assert_eq!(summary.separate_listed_gain_before, Yen::ZERO);
+}
+
+#[test]
+fn general_method_does_not_apply_to_omitted_or_nisa_or_interest() {
+    let mut case = Case::new(
+        vec![
+            account(1, AccountKind::SpecifiedWithholding),
+            account(2, AccountKind::Nisa),
+            account(3, AccountKind::General),
+        ],
+        vec![
+            jpy_instrument(10, InstrumentKind::ListedStock),
+            jpy_instrument(11, InstrumentKind::Mmf),
+        ],
+    );
+    case.dividend_taxation = vec![DividendTaxationEntry {
+        account_id: 1,
+        taxation: DividendTaxation::Omit,
+    }];
+    case.income = vec![
+        income(1, 1, 10, IncomeKind::Dividend, "2026-03-10", 200_000, 0),
+        income(2, 2, 10, IncomeKind::Dividend, "2026-03-11", 300_000, 0),
+        income(
+            3,
+            3,
+            11,
+            IncomeKind::Interest,
+            "2026-03-12",
+            100_000,
+            15_315,
+        ),
+    ];
+    case.dividend_method = DividendTaxationMethod::General;
+    let result = case.run(2026).unwrap();
+    assert_eq!(result.dividends.general_dividend_income, Yen::ZERO);
+    assert_eq!(result.dividends.omitted_income, Yen::new(200_000));
+    assert_eq!(result.dividends.nisa_income, Yen::new(300_000));
+    // 利子所得は総合課税を選択できないため申告分離のまま。
+    assert_eq!(result.dividends.separate_interest_income, Yen::new(100_000));
+    assert_eq!(result.dividends.general_dividend_income, Yen::ZERO);
 }
