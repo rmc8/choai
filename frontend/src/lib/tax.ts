@@ -21,7 +21,7 @@ import { get, writable } from 'svelte/store';
 import { parseAmount } from '#lib/format';
 import { parseAmounts, type BuildResult } from '#lib/amounts';
 
-export type TaxTab = 'income' | 'foreign' | 'securities' | 'consumption' | 'resident';
+export type TaxTab = 'income' | 'foreign' | 'securities' | 'consumption' | 'resident' | 'housing';
 
 export const DEFAULT_TAX_YEAR = 2025;
 

@@ -991,3 +991,33 @@ export interface FurusatoLimitResult {
 	assumptions: string[];
 	disclaimer: string;
 }
+
+export type HousingCategory =
+	| 'long_term_quality_or_low_carbon'
+	| 'zeh_level'
+	| 'energy_saving_standard'
+	| 'other';
+
+export interface HousingLoanCreditRequest {
+	residence_year: number;
+	total_income: number;
+	year_end_loan_balance: number;
+	category: HousingCategory;
+	child_rearing_or_young_couple: boolean;
+	income_tax_before_credit: number;
+	resident_taxable_income: number;
+}
+
+export interface HousingLoanCreditResult {
+	residence_year: number;
+	eligible: boolean;
+	loan_limit: number;
+	applicable_balance: number;
+	credit_before_tax_cap: number;
+	income_tax_credit: number;
+	unused_credit: number;
+	estimated_resident_tax_credit: number;
+	sources: SourceRef[];
+	assumptions: string[];
+	disclaimer: string;
+}

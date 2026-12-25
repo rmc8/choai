@@ -5,6 +5,8 @@ import type {
 	ForeignTaxCreditRequest,
 	ForeignTaxCreditResult,
 	FurusatoLimitResult,
+	HousingLoanCreditRequest,
+	HousingLoanCreditResult,
 	IncomeTaxRequest,
 	IncomeTaxResult,
 	ResidentTaxRequest,
@@ -39,4 +41,10 @@ export function calculateResidentTax(input: ResidentTaxRequest): Promise<Residen
 
 export function estimateFurusatoLimit(input: ResidentTaxRequest): Promise<FurusatoLimitResult> {
 	return apiRequest('/tax/furusato-limit', { method: 'POST', body: input });
+}
+
+export function calculateHousingLoanCredit(
+	input: HousingLoanCreditRequest
+): Promise<HousingLoanCreditResult> {
+	return apiRequest('/tax/housing-loan-credit', { method: 'POST', body: input });
 }

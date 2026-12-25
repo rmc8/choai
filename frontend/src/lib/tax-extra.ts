@@ -1,6 +1,8 @@
 import type {
 	ConsumptionMethod,
 	ConsumptionTaxRequest,
+	HousingCategory,
+	HousingLoanCreditRequest,
 	ResidentTaxRequest,
 	SimplifiedBusinessClass,
 	SimplifiedSaleInput
@@ -141,6 +143,49 @@ export function buildResidentTaxRequest(draft: ResidentDraft): BuildResult<Resid
 			...amounts.values,
 			income_tax_marginal_rate_percent: rate.value,
 			include_per_capita_tax: draft.include_per_capita_tax
+		}
+	};
+}
+
+export const HOUSING_CATEGORY_OPTIONS: readonly { value: HousingCategory; label: string }[] = [
+	{ value: 'long_term_quality_or_low_carbon', label: '長期優良・低炭素住宅' },
+	{ value: 'zeh_level', label: 'ZEH水準省エネ住宅' },
+	{ value: 'energy_saving_standard', label: '省エネ基準適合住宅' },
+	{ value: 'other', label: 'その他の住宅' }
+];
+
+export interface HousingLoanDraft {
+	residence_year: string;
+	total_income: string;
+	year_end_loan_balance: string;
+	category: HousingCategory;
+	child_rearing_or_young_couple: boolean;
+	income_tax_before_credit: string;
+	resident_taxable_income: string;
+}
+
+const HOUSING_AMOUNT_LABELS = {
+	total_income: '合計所得金額',
+	year_end_loan_balance: '年末ローン残高',
+	income_tax_before_credit: '控除前の所得税額',
+	resident_taxable_income: '住民税の課税総所得金額'
+} as const;
+
+export function buildHousingLoanCreditRequest(
+	draft: HousingLoanDraft
+): BuildResult<HousingLoanCreditRequest> {
+	const year = parseIntegerField('居住開始年', draft.residence_year);
+	if (!year.ok) return year;
+	const amounts = parseAmounts(HOUSING_AMOUNT_LABELS, draft);
+	if (!amounts.ok) return amounts;
+
+	return {
+		ok: true,
+		input: {
+			residence_year: year.value,
+			...amounts.values,
+			category: draft.category,
+			child_rearing_or_young_couple: draft.child_rearing_or_young_couple
 		}
 	};
 }

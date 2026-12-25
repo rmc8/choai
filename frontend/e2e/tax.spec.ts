@@ -295,4 +295,16 @@ test('消費税タブと住民税・ふるさと納税タブで計算と根拠�
 	await expect(residentPanel.getByText('2025 年分 住民税・ふるさと納税の計算結果')).toBeVisible();
 	await expect(residentPanel.getByText('ふるさと納税 推定上限額（目安）')).toBeVisible();
 	await expect(residentPanel.getByRole('heading', { name: '根拠' })).toBeVisible();
+
+	await page.getByRole('tab', { name: '住宅ローン控除' }).click();
+	await expect(page).toHaveURL('/tax?tab=housing');
+	const housingPanel = page.getByRole('tabpanel', { name: '住宅ローン控除' });
+	await housingPanel.locator('#housing-total-income').fill('6000000');
+	await housingPanel.locator('#housing-loan-balance').fill('40000000');
+	await housingPanel.locator('#housing-income-tax').fill('180000');
+	await housingPanel.locator('#housing-resident-taxable').fill('4000000');
+	await housingPanel.getByRole('button', { name: '計算する' }).click();
+	await expect(housingPanel.getByText('2025 年居住 住宅ローン控除の計算結果')).toBeVisible();
+	await expect(housingPanel.getByText('180,000 円').first()).toBeVisible();
+	await expect(housingPanel.getByText('65,000 円').first()).toBeVisible();
 });

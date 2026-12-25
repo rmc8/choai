@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	buildConsumptionTaxRequest,
+	buildHousingLoanCreditRequest,
 	buildResidentTaxRequest,
 	defaultSimplifiedSaleDraft
 } from '#lib/tax-extra';
@@ -90,6 +91,33 @@ describe('buildResidentTaxRequest', () => {
 				income_tax_marginal_rate_percent: 10,
 				furusato_donation: 50_000,
 				include_per_capita_tax: true
+			}
+		});
+	});
+});
+
+describe('buildHousingLoanCreditRequest', () => {
+	it('整数へ変換して組み立てる', () => {
+		expect(
+			buildHousingLoanCreditRequest({
+				residence_year: '2025',
+				total_income: '6,000,000',
+				year_end_loan_balance: '40,000,000',
+				category: 'zeh_level',
+				child_rearing_or_young_couple: true,
+				income_tax_before_credit: '180,000',
+				resident_taxable_income: '4,000,000'
+			})
+		).toEqual({
+			ok: true,
+			input: {
+				residence_year: 2025,
+				total_income: 6_000_000,
+				year_end_loan_balance: 40_000_000,
+				category: 'zeh_level',
+				child_rearing_or_young_couple: true,
+				income_tax_before_credit: 180_000,
+				resident_taxable_income: 4_000_000
 			}
 		});
 	});

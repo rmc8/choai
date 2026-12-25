@@ -4,8 +4,8 @@ use axum::Json;
 use axum::extract::rejection::JsonRejection;
 use choai_core::tax::{
     ForeignTaxCreditInput, calculate_consumption_tax, calculate_foreign_tax_credit,
-    calculate_income_tax, calculate_income_tax_with_securities, calculate_resident_tax,
-    estimate_furusato_limit,
+    calculate_housing_loan_credit, calculate_income_tax, calculate_income_tax_with_securities,
+    calculate_resident_tax, estimate_furusato_limit,
 };
 
 use crate::error::ApiError;
@@ -14,8 +14,8 @@ use crate::tax_dto::{
     ForeignTaxCreditRequest, ForeignTaxCreditResultDto, IncomeTaxRequest, IncomeTaxResultDto,
 };
 use crate::tax_extra_dto::{
-    ConsumptionTaxRequest, ConsumptionTaxResultDto, FurusatoLimitResultDto, ResidentTaxRequest,
-    ResidentTaxResultDto,
+    ConsumptionTaxRequest, ConsumptionTaxResultDto, FurusatoLimitResultDto,
+    HousingLoanCreditRequest, HousingLoanCreditResultDto, ResidentTaxRequest, ResidentTaxResultDto,
 };
 
 /// 所得税・復興特別所得税・申告納税額を計算する。
@@ -78,5 +78,14 @@ pub(crate) async fn furusato_limit(
 ) -> Result<Json<FurusatoLimitResultDto>, ApiError> {
     let input = json_body(payload)?.into_core()?;
     let result = estimate_furusato_limit(&input)?;
+    Ok(Json(result.into()))
+}
+
+/// 住宅借入金等特別控除（住宅ローン控除）を計算する。
+pub(crate) async fn housing_loan_credit(
+    payload: Result<Json<HousingLoanCreditRequest>, JsonRejection>,
+) -> Result<Json<HousingLoanCreditResultDto>, ApiError> {
+    let input = json_body(payload)?.into_core()?;
+    let result = calculate_housing_loan_credit(&input)?;
     Ok(Json(result.into()))
 }

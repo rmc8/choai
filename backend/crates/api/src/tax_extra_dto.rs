@@ -2,8 +2,8 @@
 
 use choai_core::tax::{
     ConsumptionMethod, ConsumptionTaxInput, ConsumptionTaxResult, FurusatoDeductionBreakdown,
-    FurusatoLimitResult, ResidentTaxInput, ResidentTaxResult, SimplifiedBusinessClass,
-    SimplifiedSaleInput,
+    FurusatoLimitResult, HousingCategory, HousingLoanCreditInput, HousingLoanCreditResult,
+    ResidentTaxInput, ResidentTaxResult, SimplifiedBusinessClass, SimplifiedSaleInput,
 };
 use choai_core::{TaxYear, Yen};
 use serde::{Deserialize, Serialize};
@@ -319,6 +319,97 @@ impl From<FurusatoLimitResult> for FurusatoLimitResultDto {
             income_levy_before_furusato: value.income_levy_before_furusato.as_i64(),
             resident_special_credit_limit: value.resident_special_credit_limit.as_i64(),
             income_tax_marginal_rate_percent: value.income_tax_marginal_rate_percent,
+            sources: value.sources.iter().map(SourceRefDto::from).collect(),
+            assumptions: value.assumptions,
+            disclaimer: value.disclaimer.to_owned(),
+        }
+    }
+}
+
+/// `POST /v1/tax/housing-loan-credit` のリクエスト。
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HousingLoanCreditRequest {
+    /// 居住開始年（2025 / 2026）。
+    pub residence_year: i32,
+    /// 合計所得金額。
+    #[serde(default)]
+    pub total_income: i64,
+    /// 年末の住宅ローン残高。
+    #[serde(default)]
+    pub year_end_loan_balance: i64,
+    /// 住宅区分。
+    pub category: HousingCategory,
+    /// 子育て世帯・若者夫婦世帯の上乗せ対象か。
+    #[serde(default)]
+    pub child_rearing_or_young_couple: bool,
+    /// 控除前の所得税額。
+    #[serde(default)]
+    pub income_tax_before_credit: i64,
+    /// 住民税の課税総所得金額。
+    #[serde(default)]
+    pub resident_taxable_income: i64,
+}
+
+impl HousingLoanCreditRequest {
+    /// ドメインの入力型へ変換する。
+    ///
+    /// # Errors
+    ///
+    /// `residence_year` が `TaxYear` の範囲外のとき 400。
+    pub fn into_core(self) -> Result<HousingLoanCreditInput, ApiError> {
+        let residence_year = TaxYear::new(self.residence_year)
+            .map_err(|err| ApiError::BadRequest(format!("residence_year が不正です: {err}")))?;
+        Ok(HousingLoanCreditInput {
+            residence_year,
+            total_income: Yen::new(self.total_income),
+            year_end_loan_balance: Yen::new(self.year_end_loan_balance),
+            category: self.category,
+            child_rearing_or_young_couple: self.child_rearing_or_young_couple,
+            income_tax_before_credit: Yen::new(self.income_tax_before_credit),
+            resident_taxable_income: Yen::new(self.resident_taxable_income),
+        })
+    }
+}
+
+/// `POST /v1/tax/housing-loan-credit` の応答。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct HousingLoanCreditResultDto {
+    /// 居住開始年。
+    pub residence_year: i32,
+    /// 所得要件・住宅区分を満たし控除対象か。
+    pub eligible: bool,
+    /// 適用される借入限度額。
+    pub loan_limit: i64,
+    /// 控除計算の対象となる年末残高。
+    pub applicable_balance: i64,
+    /// 税額上限前の控除額。
+    pub credit_before_tax_cap: i64,
+    /// 所得税から控除できる額。
+    pub income_tax_credit: i64,
+    /// 所得税から控除しきれない額。
+    pub unused_credit: i64,
+    /// 住民税からの控除可能額目安。
+    pub estimated_resident_tax_credit: i64,
+    /// 根拠出典。
+    pub sources: Vec<SourceRefDto>,
+    /// 計算前提。
+    pub assumptions: Vec<String>,
+    /// 免責文言。
+    pub disclaimer: String,
+}
+
+impl From<HousingLoanCreditResult> for HousingLoanCreditResultDto {
+    fn from(value: HousingLoanCreditResult) -> Self {
+        Self {
+            residence_year: value.residence_year.year(),
+            eligible: value.eligible,
+            loan_limit: value.loan_limit.as_i64(),
+            applicable_balance: value.applicable_balance.as_i64(),
+            credit_before_tax_cap: value.credit_before_tax_cap.as_i64(),
+            income_tax_credit: value.income_tax_credit.as_i64(),
+            unused_credit: value.unused_credit.as_i64(),
+            estimated_resident_tax_credit: value.estimated_resident_tax_credit.as_i64(),
             sources: value.sources.iter().map(SourceRefDto::from).collect(),
             assumptions: value.assumptions,
             disclaimer: value.disclaimer.to_owned(),

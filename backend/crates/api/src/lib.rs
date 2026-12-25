@@ -241,6 +241,10 @@ fn ledger_routes() -> Router<ApiState> {
         )
         .route("/v1/tax/resident", post(tax_handlers::calculate_resident))
         .route("/v1/tax/furusato-limit", post(tax_handlers::furusato_limit))
+        .route(
+            "/v1/tax/housing-loan-credit",
+            post(tax_handlers::housing_loan_credit),
+        )
 }
 
 fn securities_routes() -> Router<ApiState> {

@@ -8,7 +8,8 @@ export const load: PageLoad = async ({ url }) => {
 		tabParam === 'foreign' ||
 		tabParam === 'securities' ||
 		tabParam === 'consumption' ||
-		tabParam === 'resident'
+		tabParam === 'resident' ||
+		tabParam === 'housing'
 			? tabParam
 			: 'income';
 	const yearText = url.searchParams.get('year') ?? '';
