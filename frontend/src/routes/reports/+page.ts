@@ -10,6 +10,11 @@ import {
 import type { PageLoad } from './$types';
 
 const TABS = ['trial', 'pl', 'bs', 'gl', 'book'] as const;
+type Tab = (typeof TABS)[number];
+
+function isTab(value: string): value is Tab {
+	return (TABS as readonly string[]).includes(value);
+}
 
 export const load: PageLoad = async ({ url }) => {
 	const [fiscalYears, accounts] = await Promise.all([listFiscalYears(), listAccounts()]);
@@ -17,7 +22,7 @@ export const load: PageLoad = async ({ url }) => {
 	const requested = Number(url.searchParams.get('year') ?? '');
 	const selected = years.find((item) => item.year === requested) ?? years[0] ?? null;
 	const tabParam = url.searchParams.get('tab') ?? 'trial';
-	const tab = (TABS as readonly string[]).includes(tabParam) ? tabParam : 'trial';
+	const tab: Tab = isTab(tabParam) ? tabParam : 'trial';
 
 	if (selected === null) {
 		return {

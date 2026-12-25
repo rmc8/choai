@@ -110,11 +110,19 @@ export function verifyLedger(): Promise<VerificationReport> {
 	return apiRequest('/verify');
 }
 
+function isHealth(value: unknown): value is Health {
+	return typeof value === 'object' && value !== null && 'status' in value && typeof value.status === 'string';
+}
+
 /** `/healthz` は `/v1` の外（認証不要）。 */
 export async function getHealth(): Promise<Health> {
 	const response = await fetch('/healthz', { headers: { Accept: 'application/json' } });
 	if (!response.ok) {
 		throw new Error(`healthz が HTTP ${response.status} を返しました`);
 	}
-	return (await response.json()) as Health;
+	const payload: unknown = await response.json();
+	if (!isHealth(payload)) {
+		throw new Error('healthz の応答が想定の形ではありません');
+	}
+	return payload;
 }
