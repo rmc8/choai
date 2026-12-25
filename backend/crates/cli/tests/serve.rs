@@ -11,11 +11,16 @@ use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use choai_store::Db;
 use serde_json::json;
 use tempfile::TempDir;
+
+/// `free_addr` はポートを一度解放してから子プロセスに渡すため、並行実行時に
+/// 別テストと同じポートが割り当てられる。サーバーを起動するテストは直列化する。
+static SERVE_TEST_LOCK: Mutex<()> = Mutex::new(());
 
 struct HttpResponse {
     status: u16,
@@ -133,6 +138,7 @@ fn read_token(path: &Path) -> String {
 
 #[test]
 fn serve_health_api_token_and_static() {
+    let _guard = SERVE_TEST_LOCK.lock().unwrap();
     let (_dir, db) = temp_db();
     let static_dir = TempDir::new().unwrap();
     std::fs::write(
@@ -251,6 +257,7 @@ fn serve_health_api_token_and_static() {
 
 #[test]
 fn serve_mcp_http_requires_auth_and_initializes() {
+    let _guard = SERVE_TEST_LOCK.lock().unwrap();
     let (_dir, db) = temp_db();
     let token_dir = TempDir::new().unwrap();
     let token_file = token_dir.path().join("token");
