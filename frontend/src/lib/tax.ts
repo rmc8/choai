@@ -10,6 +10,7 @@ import type {
 	SourceRef
 } from '#lib/api/types';
 import { parseAmount } from '#lib/format';
+import { parseAmounts, type BuildResult } from '#lib/amounts';
 
 export type TaxTab = 'income' | 'foreign';
 
@@ -85,7 +86,7 @@ export interface ForeignCreditDraft {
 	carryovers: CarryoverDraft[];
 }
 
-export type BuildResult<T> = { ok: true; input: T } | { ok: false; message: string };
+export type { BuildResult } from '#lib/amounts';
 
 export function defaultIncomeDraft(taxYear: number = DEFAULT_TAX_YEAR): IncomeDraft {
 	return {
@@ -182,22 +183,6 @@ const CARRYOVER_AMOUNT_LABELS = {
 	prefectural_margin: '道府県民税の控除余裕額',
 	municipal_margin: '市町村民税の控除余裕額'
 } as const;
-
-function parseAmounts<K extends string>(
-	labels: Record<K, string>,
-	values: Record<NoInfer<K>, string>
-): { ok: true; values: Record<K, number> } | { ok: false; message: string } {
-	const parsed = {} as Record<K, number>;
-	for (const key of Object.keys(labels) as K[]) {
-		const raw = values[key].trim();
-		const value = raw === '' ? 0 : parseAmount(raw);
-		if (value === null) {
-			return { ok: false, message: `${labels[key]}は 0 以上の整数で入力してください` };
-		}
-		parsed[key] = value;
-	}
-	return { ok: true, values: parsed };
-}
 
 /** フォームの入力文字列を `/v1/tax/income` のペイロードに変換する（業務検証はサーバー）。 */
 export function buildIncomeTaxRequest(draft: IncomeDraft): BuildResult<IncomeTaxRequest> {

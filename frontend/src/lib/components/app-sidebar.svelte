@@ -6,6 +6,7 @@
 	import BookOpenIcon from '@lucide/svelte/icons/book-open';
 	import ListTreeIcon from '@lucide/svelte/icons/list-tree';
 	import ChartColumnIcon from '@lucide/svelte/icons/chart-column';
+	import ChartLineIcon from '@lucide/svelte/icons/chart-line';
 	import CalculatorIcon from '@lucide/svelte/icons/calculator';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 
@@ -84,6 +85,23 @@
 					</Sidebar.MenuItem>
 				</Sidebar.Menu>
 			</Sidebar.GroupContent>
+	</Sidebar.Group>
+	<Sidebar.Group>
+		<Sidebar.GroupLabel class="text-muted-foreground h-8 px-2 text-xs font-normal">証券</Sidebar.GroupLabel>
+		<Sidebar.GroupContent>
+			<Sidebar.Menu>
+				<Sidebar.MenuItem>
+					<Sidebar.MenuButton isActive={isActive('/securities')} tooltipContent="証券台帳">
+						{#snippet child({ props })}
+							<a href="/securities" {...props}>
+								<ChartLineIcon />
+								<span>証券台帳</span>
+							</a>
+						{/snippet}
+					</Sidebar.MenuButton>
+				</Sidebar.MenuItem>
+			</Sidebar.Menu>
+		</Sidebar.GroupContent>
 	</Sidebar.Group>
 	<Sidebar.Group>
 		<Sidebar.GroupLabel class="text-muted-foreground h-8 px-2 text-xs font-normal">税額</Sidebar.GroupLabel>

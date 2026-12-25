@@ -307,3 +307,170 @@ export interface IncomeTaxResult {
 	assumptions: string[];
 	disclaimer: string;
 }
+
+// ---- 証券台帳（/v1/securities） ----
+
+export type AccountKind =
+	| 'general'
+	| 'specified_withholding'
+	| 'specified_no_withholding'
+	| 'nisa';
+
+export type InstrumentKind =
+	| 'listed_stock'
+	| 'foreign_listed_stock'
+	| 'mutual_fund'
+	| 'mmf';
+
+export type Currency = 'JPY' | 'USD';
+
+export type TransactionKind = 'buy' | 'sell' | 'redemption';
+
+export type IncomeKind = 'dividend' | 'fund_distribution' | 'special_return' | 'interest';
+
+export type RateKind = 'ttm' | 'tts' | 'ttb';
+
+export type FxRounding = 'floor' | 'ceil';
+
+export interface FxConversion {
+	rate_date: string;
+	kind: RateKind;
+	source: string;
+	numerator: number;
+	denominator: number;
+	rounding: FxRounding;
+}
+
+export interface SecuritiesAccount {
+	id: number;
+	name: string;
+	broker: string;
+	kind: AccountKind;
+}
+
+export interface SecuritiesInstrument {
+	id: number;
+	symbol: string;
+	name: string;
+	kind: InstrumentKind;
+	currency: Currency;
+}
+
+export interface SecuritiesTransaction {
+	id: number;
+	account_id: number;
+	instrument_id: number;
+	kind: TransactionKind;
+	trade_date: string;
+	contract_date: string | null;
+	quantity: number;
+	price: number | null;
+	gross_amount: number;
+	fee: number;
+	fx: FxConversion | null;
+	yen_gross_amount: number;
+	yen_fee: number;
+	withholding_tax: number;
+	memo: string | null;
+}
+
+export interface SecuritiesIncome {
+	id: number;
+	account_id: number;
+	instrument_id: number;
+	kind: IncomeKind;
+	paid_on: string;
+	gross_amount: number;
+	foreign_tax: number;
+	fx: FxConversion | null;
+	yen_gross_amount: number;
+	yen_foreign_tax: number;
+	withholding_tax: number;
+	memo: string | null;
+}
+
+export interface RsuVest {
+	id: number;
+	account_id: number;
+	instrument_id: number;
+	vested_on: string;
+	shares: number;
+	fair_value: number | null;
+	gross_amount: number;
+	fx: FxConversion | null;
+	cost_fx: FxConversion | null;
+	yen_amount: number;
+	yen_cost_amount: number;
+	foreign_tax: number;
+	yen_foreign_tax: number;
+	memo: string | null;
+}
+
+export interface CarryoverLoss {
+	year: number;
+	amount: number;
+}
+
+export interface NewSecuritiesAccount {
+	name: string;
+	broker: string;
+	kind: AccountKind;
+}
+
+export interface NewSecuritiesInstrument {
+	symbol: string;
+	name: string;
+	kind: InstrumentKind;
+	currency: Currency;
+}
+
+export interface NewSecuritiesTransaction {
+	account_id: number;
+	instrument_id: number;
+	kind: TransactionKind;
+	trade_date: string;
+	quantity: number;
+	price?: number;
+	gross_amount: number;
+	fee: number;
+	contract_date?: string;
+	fx?: FxConversion;
+	withholding_tax: number;
+	memo?: string;
+}
+
+export interface NewSecuritiesIncome {
+	account_id: number;
+	instrument_id: number;
+	kind: IncomeKind;
+	paid_on: string;
+	gross_amount: number;
+	foreign_tax: number;
+	fx?: FxConversion;
+	withholding_tax: number;
+	memo?: string;
+}
+
+export interface NewRsuVest {
+	account_id: number;
+	instrument_id: number;
+	vested_on: string;
+	shares: number;
+	fair_value?: number;
+	gross_amount: number;
+	fx?: FxConversion;
+	cost_fx?: FxConversion;
+	foreign_tax: number;
+	memo?: string;
+}
+
+export interface LossCarryoverInput {
+	amount: number;
+}
+
+export interface ForeignTaxCarryoverInput {
+	excess: number;
+	income_margin: number;
+	prefectural_margin: number;
+	municipal_margin: number;
+}
