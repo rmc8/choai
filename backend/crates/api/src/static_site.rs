@@ -163,3 +163,7 @@ pub(crate) async fn fallback(State(state): State<ApiState>, method: Method, uri:
         Err(_) => ApiError::Internal.into_response(),
     }
 }
+
+    path.rsplit('/')
+        .next()
+        .is_some_and(|last| last.contains('.'))

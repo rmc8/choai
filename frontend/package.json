@@ -20,6 +20,7 @@
 		"lint:fix": "eslint . --fix"
 	},
 	"devDependencies": {
+		"@eslint/js": "^10.0.1",
 		"@internationalized/date": "^3.12.4",
 		"@lucide/svelte": "^1.96.0",
 		"@playwright/test": "^1.66.1",
@@ -30,15 +31,20 @@
 		"@tailwindcss/vite": "^4.3.5",
 		"bits-ui": "^2.24.3",
 		"cn": "^0.5.2",
+		"eslint": "^10.17.0",
+		"eslint-plugin-svelte": "^3.24.1",
+		"globals": "^17.15.1",
 		"mode-watcher": "^1.1.0",
 		"shadcn-svelte": "^1.8.2",
 		"svelte": "^5.57.3",
 		"svelte-check": "^4.7.8",
+		"svelte-eslint-parser": "^1.13.0",
 		"svelte-sonner": "^1.2.3",
 		"tailwind-variants": "^3.3.1",
 		"tailwindcss": "^4.3.5",
 		"tw-animate-css": "^1.5.0",
 		"typescript": "^6.0.3",
+		"typescript-eslint": "^8.77.0",
 		"vite": "^8.3.8",
 		"vitest": "^5.1.2"
 	},
