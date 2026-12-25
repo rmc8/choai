@@ -2,7 +2,9 @@ import { apiRequest, toQuery } from '#lib/api/client';
 import type {
 	ConvertFxRequest,
 	ConvertFxResult,
+	FxImportSummary,
 	FxRate,
+	ImportFxRatesCsvRequest,
 	NewFxRate,
 	RateKind,
 	RateLookup
@@ -26,4 +28,8 @@ export function lookupFxRate(query: {
 
 export function convertFx(input: ConvertFxRequest): Promise<ConvertFxResult> {
 	return apiRequest<ConvertFxResult>('/fx/convert', { method: 'POST', body: input });
+}
+
+export function importFxRatesCsv(input: ImportFxRatesCsvRequest): Promise<FxImportSummary> {
+	return apiRequest<FxImportSummary>('/fx/rates/import', { method: 'POST', body: input });
 }

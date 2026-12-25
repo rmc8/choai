@@ -157,6 +157,10 @@ fn filing_fx_backup_routes() -> Router<ApiState> {
             "/v1/fx/rates",
             get(fx_handlers::list_fx_rates).post(fx_handlers::create_fx_rate),
         )
+        .route(
+            "/v1/fx/rates/import",
+            post(fx_handlers::import_fx_rates_csv),
+        )
         .route("/v1/fx/rates/lookup", get(fx_handlers::lookup_fx_rate))
         .route("/v1/fx/convert", post(fx_handlers::convert_fx))
         .route("/v1/backup", post(backup_handlers::create_backup))

@@ -216,3 +216,84 @@ async fn fx_validation_errors() {
     assert_eq!(status, 422);
     assert_eq!(body["error"]["code"], json!("validation_error"));
 }
+
+#[tokio::test]
+async fn fx_rates_csv_import_and_errors() {
+    let app = super::setup();
+
+    // 未認証は 401
+    let (status, _, _) = call(
+        &app.app,
+        "POST",
+        "/v1/fx/rates/import",
+        None,
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(status, 401);
+
+    let csv = "date,base,quote,kind,numerator,denominator\n\
+               2025-05-01,USD,JPY,ttm,15000,100\n\
+               2025-05-02,USD,JPY,ttm,15100,100\n";
+    let body = json!({
+        "csv": csv,
+        "source": "mufg-csv",
+        "acquired_on": "2025-05-03"
+    });
+    let (status, _, result) =
+        authed(&app.app, "POST", "/v1/fx/rates/import", Some(body.clone())).await;
+    assert_eq!(status, 200);
+    assert_eq!(result["inserted"], 2);
+    assert_eq!(result["unchanged"], 0);
+
+    // 再取込は unchanged
+    let (status, _, again) = authed(&app.app, "POST", "/v1/fx/rates/import", Some(body)).await;
+    assert_eq!(status, 200);
+    assert_eq!(again["inserted"], 0);
+    assert_eq!(again["unchanged"], 2);
+
+    // 同一キー・異レートは 409
+    let (status, _, conflict) = authed(
+        &app.app,
+        "POST",
+        "/v1/fx/rates/import",
+        Some(json!({
+            "csv": "date,base,quote,kind,numerator,denominator\n2025-05-01,USD,JPY,ttm,15999,100\n",
+            "source": "mufg-csv",
+            "acquired_on": "2025-05-03"
+        })),
+    )
+    .await;
+    assert_eq!(status, 409);
+    assert_eq!(conflict["error"]["code"], "conflict");
+
+    // CSV 形式不正は 422
+    let (status, _, invalid) = authed(
+        &app.app,
+        "POST",
+        "/v1/fx/rates/import",
+        Some(json!({
+            "csv": "bad,header\n",
+            "source": "mufg-csv",
+            "acquired_on": "2025-05-03"
+        })),
+    )
+    .await;
+    assert_eq!(status, 422);
+    assert_eq!(invalid["error"]["code"], "validation_error");
+
+    // 日付不正は 400
+    let (status, _, bad_date) = authed(
+        &app.app,
+        "POST",
+        "/v1/fx/rates/import",
+        Some(json!({
+            "csv": csv,
+            "source": "mufg-csv",
+            "acquired_on": "not-a-date"
+        })),
+    )
+    .await;
+    assert_eq!(status, 400);
+    assert_eq!(bad_date["error"]["code"], "invalid_request");
+}

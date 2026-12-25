@@ -4,6 +4,7 @@ use choai_core::{
     Currency, FxAmount, FxRate, FxRounding, IsoDate, NewFxRate, RateKind, RateOrigin, RateRequest,
     RateSelection,
 };
+use choai_store::fx::{ImportMeta, ImportSummary};
 use serde::{Deserialize, Serialize};
 
 use crate::error::ApiError;
@@ -208,4 +209,70 @@ pub struct ConvertFxResultDto {
     pub lookup: RateLookupDto,
     /// 円換算額（円）。
     pub yen: i64,
+}
+
+fn default_csv_origin() -> String {
+    "csv".to_owned()
+}
+
+/// 正規化為替レート CSV 取込のリクエスト。
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ImportFxRatesCsvRequest {
+    /// 正規化 CSV 本文（`date,base,quote,kind,numerator,denominator`）。
+    pub csv: String,
+    /// 出所の識別子（`^[a-z0-9][a-z0-9_-]{0,31}$`）。
+    pub source: String,
+    /// 取得の性格（既定 `"csv"`）。
+    #[serde(default = "default_csv_origin")]
+    pub origin: String,
+    /// 取得日（`YYYY-MM-DD`）。
+    pub acquired_on: String,
+    /// 確認日（任意、`YYYY-MM-DD`）。
+    #[serde(default)]
+    pub verified_on: Option<String>,
+}
+
+impl ImportFxRatesCsvRequest {
+    /// CSV 本文と検証済みメタデータに変換する。
+    ///
+    /// # Errors
+    ///
+    /// `origin`・`acquired_on`・`verified_on` が不正なとき 400。
+    pub fn into_parts(self) -> Result<(String, ImportMeta), ApiError> {
+        let origin = RateOrigin::parse(&self.origin)
+            .ok_or_else(|| ApiError::BadRequest(format!("origin が不正です: {}", self.origin)))?;
+        let acquired_on = parse_date(&self.acquired_on, "acquired_on")?;
+        let verified_on = self
+            .verified_on
+            .map(|value| parse_date(&value, "verified_on"))
+            .transpose()?;
+        Ok((
+            self.csv,
+            ImportMeta {
+                source: self.source,
+                origin,
+                acquired_on,
+                verified_on,
+            },
+        ))
+    }
+}
+
+/// 正規化為替レート CSV 取込の結果。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct FxImportSummaryDto {
+    /// 新規に挿入した行数。
+    pub inserted: usize,
+    /// 既存と同一内容でスキップした行数。
+    pub unchanged: usize,
+}
+
+impl From<ImportSummary> for FxImportSummaryDto {
+    fn from(value: ImportSummary) -> Self {
+        Self {
+            inserted: value.inserted,
+            unchanged: value.unchanged,
+        }
+    }
 }

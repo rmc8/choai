@@ -11,7 +11,8 @@ use choai_store::fx::{insert_rate, list_rates, lookup_rate};
 use crate::ApiState;
 use crate::error::ApiError;
 use crate::fx_dto::{
-    ConvertFxRequest, ConvertFxResultDto, FxLookupQuery, NewFxRateDto, RateLookupDto,
+    ConvertFxRequest, ConvertFxResultDto, FxImportSummaryDto, FxLookupQuery,
+    ImportFxRatesCsvRequest, NewFxRateDto, RateLookupDto,
 };
 use crate::handlers::{json_body, query_params};
 
@@ -64,4 +65,14 @@ pub(crate) async fn convert_fx(
         lookup: RateLookupDto::from_selection(&selection),
         yen: yen.as_i64(),
     }))
+}
+
+/// 正規化 CSV を為替レートとして一括取込する（全行成功か全ロールバック）。
+pub(crate) async fn import_fx_rates_csv(
+    State(state): State<ApiState>,
+    payload: Result<Json<ImportFxRatesCsvRequest>, JsonRejection>,
+) -> Result<Json<FxImportSummaryDto>, ApiError> {
+    let (csv, meta) = json_body(payload)?.into_parts()?;
+    let summary = state.db.import_fx_rates_csv(&csv, &meta)?;
+    Ok(Json(summary.into()))
 }

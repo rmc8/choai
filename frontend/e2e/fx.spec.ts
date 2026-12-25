@@ -73,4 +73,20 @@ test('為替レートを登録して一覧・参照・換算を確認し、衝�
 	await activePanel.getByRole('button', { name: '換算する' }).click();
 	await expect(activePanel.getByText('1,851 円')).toBeVisible();
 	await expect(activePanel.getByText('一致', { exact: true }).first()).toBeVisible();
+
+	// CSV 取込
+	await page.getByRole('tab', { name: '一覧・登録' }).click();
+	await page.getByRole('button', { name: 'CSV 取込' }).click();
+	dialog = page.getByRole('dialog');
+	await dialog.locator('#fx-import-source').fill('mufg-csv-e2e');
+	await dialog.locator('#fx-import-acquired-on').fill('2025-06-02');
+	await dialog.locator('#fx-import-file').setInputFiles({
+		name: 'rates.csv',
+		mimeType: 'text/csv',
+		buffer: Buffer.from('date,base,quote,kind,numerator,denominator\n2025-06-01,USD,JPY,ttm,14550,100\n', 'utf8')
+	});
+	await dialog.getByRole('button', { name: '取り込む' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(page.getByRole('cell', { name: '14550 / 100' })).toBeVisible();
+	await expect(page.getByRole('cell', { name: 'mufg-csv-e2e' })).toBeVisible();
 });

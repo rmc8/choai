@@ -667,6 +667,19 @@ export interface ConvertFxResult {
 	yen: number;
 }
 
+export interface ImportFxRatesCsvRequest {
+	csv: string;
+	source: string;
+	origin?: RateOrigin;
+	acquired_on: string;
+	verified_on?: string;
+}
+
+export interface FxImportSummary {
+	inserted: number;
+	unchanged: number;
+}
+
 // ---- 申告書欄マッピング（/v1/filing/mapping） ----
 
 export type FilingForm = 'first' | 'third' | 'listed_loss_supplementary';
