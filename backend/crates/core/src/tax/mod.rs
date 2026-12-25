@@ -14,6 +14,7 @@ mod foreign;
 mod portfolio;
 mod reiwa7;
 mod reiwa8;
+mod resident;
 mod rules;
 mod salary;
 mod types;
@@ -29,6 +30,10 @@ pub use consumption::{
 };
 pub use foreign::calculate_foreign_tax_credit;
 pub use portfolio::dividend_credit;
+pub use resident::{
+    FurusatoDeductionBreakdown, FurusatoLimitResult, ResidentTaxInput, ResidentTaxResult,
+    calculate_resident_tax, estimate_furusato_limit,
+};
 pub use rules::{TaxRules, rules_for};
 pub use types::{
     BlueDeduction, CarryoverUsed, DeductionBreakdown, ForeignTaxCarryover, ForeignTaxCreditExtra,
