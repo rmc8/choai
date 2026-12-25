@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
-use axum::routing::get;
+use axum::routing::{get, post};
 use choai_store::Db;
 use thiserror::Error;
 
@@ -25,6 +25,9 @@ pub use error::ApiError;
 
 /// リクエスト本文の上限（1 MiB）。
 pub const BODY_LIMIT: usize = 1024 * 1024;
+
+/// 取込 API のリクエスト本文の上限（16 MiB）。
+pub const IMPORT_BODY_LIMIT: usize = 16 * 1024 * 1024;
 
 /// API 設定のエラー。
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -100,6 +103,12 @@ impl ApiState {
 
 /// ルーターを構築する。`/healthz` 以外のすべてのパスが Bearer 認証の対象。
 pub fn router(state: ApiState) -> Router {
+    let import_routes = Router::new()
+        .route("/v1/import/csv/preview", post(handlers::import_csv_preview))
+        .route("/v1/import/csv", post(handlers::import_csv_apply))
+        .route("/v1/import/sources", get(handlers::list_import_sources))
+        .route("/v1/import/sources/{id}", get(handlers::get_import_source))
+        .layer(DefaultBodyLimit::max(IMPORT_BODY_LIMIT));
     Router::new()
         .route("/healthz", get(handlers::healthz))
         .route(
@@ -136,6 +145,7 @@ pub fn router(state: ApiState) -> Router {
         .route("/v1/reports/bs", get(handlers::balance_sheet))
         .route("/v1/reports/general-ledger", get(handlers::general_ledger))
         .route("/v1/reports/journal-book", get(handlers::journal_book))
+        .merge(import_routes)
         .fallback(handlers::fallback)
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .layer(axum::middleware::from_fn_with_state(

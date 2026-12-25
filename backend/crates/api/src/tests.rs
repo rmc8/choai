@@ -2,6 +2,8 @@
 
 #![allow(clippy::unwrap_used, reason = "テストでは unwrap で失敗を表す")]
 
+mod imports;
+
 use std::sync::Arc;
 
 use axum::Router;

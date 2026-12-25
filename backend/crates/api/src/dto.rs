@@ -1,11 +1,13 @@
 //! HTTP のリクエスト・レスポンス DTO とドメイン型の変換。
 
 use choai_core::{
-    Account, AccountBalanceRow, AccountCategory, BalanceSheet, FiscalYear, FiscalYearStatus,
-    GeneralLedger, GeneralLedgerEntry, Journal, JournalBook, JournalLine, NewJournal,
-    OpeningBalance, ProfitAndLoss, Side, TaxCategory, TaxYear, TrialBalance, TrialBalanceRow, Yen,
+    Account, AccountBalanceRow, AccountCategory, BalanceSheet, CandidateStatus, CsvEncoding,
+    CsvImportProfile, FiscalYear, FiscalYearStatus, GeneralLedger, GeneralLedgerEntry,
+    ImportCandidate, ImportPreview, ImportSummary, Journal, JournalBook, JournalLine, NewJournal,
+    OpeningBalance, ProfitAndLoss, Side, SourceKind, TaxCategory, TaxYear, TrialBalance,
+    TrialBalanceRow, Yen,
 };
-use choai_store::AuditLogRow;
+use choai_store::{AuditLogRow, ImportApplyResult, ImportSourceRecord};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -118,12 +120,16 @@ pub enum TaxCategoryDto {
     /// 非課税。
     Exempt,
     /// 課税売上（10%）。
+    #[serde(rename = "taxable_sale_10")]
     TaxableSale10,
     /// 課税売上（軽減 8%）。
+    #[serde(rename = "taxable_sale_8")]
     TaxableSale8,
     /// 課税仕入（10%）。
+    #[serde(rename = "taxable_purchase_10")]
     TaxablePurchase10,
     /// 課税仕入（軽減 8%）。
+    #[serde(rename = "taxable_purchase_8")]
     TaxablePurchase8,
 }
 
@@ -684,4 +690,246 @@ pub(crate) fn to_new_journal(
 pub(crate) fn parse_year(year: i32) -> Result<TaxYear, crate::error::ApiError> {
     TaxYear::new(year)
         .map_err(|err| crate::error::ApiError::BadRequest(format!("year が不正です: {err}")))
+}
+
+/// CSV 取込のプレビュー・適用リクエスト。
+///
+/// `profile` は `choai_core::CsvImportProfile` の serde 表現、`content_base64` は元ファイルの
+/// バイト列を標準 base64 にしたもの。
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ImportCsvRequest {
+    /// 列マッピングと仕訳生成の規則。
+    pub profile: CsvImportProfile,
+    /// 元ファイル名（任意、1〜256 文字）。
+    #[serde(default)]
+    pub file_name: Option<String>,
+    /// 元ファイルのバイト列（標準 base64）。
+    pub content_base64: String,
+}
+
+/// プレビューの件数内訳。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct ImportSummaryDto {
+    /// 新規に登録できる行数。
+    pub new: usize,
+    /// 既存仕訳と重複する行数。
+    pub duplicate_existing: usize,
+    /// ファイル内で重複する行数。
+    pub duplicate_in_file: usize,
+    /// 解釈できない行数。
+    pub invalid: usize,
+}
+
+impl From<ImportSummary> for ImportSummaryDto {
+    fn from(value: ImportSummary) -> Self {
+        Self {
+            new: value.new,
+            duplicate_existing: value.duplicate_existing,
+            duplicate_in_file: value.duplicate_in_file,
+            invalid: value.invalid,
+        }
+    }
+}
+
+/// プレビュー候補の状態。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum CandidateStatusDto {
+    /// 新規に登録できる。
+    New,
+    /// 既存の仕訳と同じ `content_hash`。
+    DuplicateExisting {
+        /// 既存仕訳の ID。
+        journal_id: i64,
+    },
+    /// ファイル内の先行する新規候補と同じ `content_hash`。
+    DuplicateInFile,
+    /// 解釈できない行。
+    Invalid {
+        /// 理由。
+        message: String,
+    },
+}
+
+impl From<CandidateStatus> for CandidateStatusDto {
+    fn from(value: CandidateStatus) -> Self {
+        match value {
+            CandidateStatus::New => Self::New,
+            CandidateStatus::DuplicateExisting { journal_id } => {
+                Self::DuplicateExisting { journal_id }
+            }
+            CandidateStatus::DuplicateInFile => Self::DuplicateInFile,
+            CandidateStatus::Invalid { message } => Self::Invalid { message },
+            _ => Self::Invalid {
+                message: "不明な状態です".to_owned(),
+            },
+        }
+    }
+}
+
+/// 登録予定の仕訳（プレビュー用）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PendingJournalDto {
+    /// 取引日（`YYYY-MM-DD`）。
+    pub date: String,
+    /// 摘要。
+    pub description: String,
+    /// 取引先。
+    pub counterparty: Option<String>,
+    /// 出所・由来。
+    pub source: String,
+    /// 明細。
+    pub lines: Vec<JournalLineDto>,
+}
+
+impl From<NewJournal> for PendingJournalDto {
+    fn from(value: NewJournal) -> Self {
+        Self {
+            date: value.date.as_str().to_owned(),
+            description: value.description,
+            counterparty: value.counterparty,
+            source: value.source,
+            lines: value.lines.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+/// プレビューの 1 行分。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ImportCandidateDto {
+    /// 元ファイルの 1 始まり行番号。
+    pub row_number: usize,
+    /// 解釈できた日付（`YYYY-MM-DD`）。
+    pub date: Option<String>,
+    /// 解釈できた符号付き金額（円）。
+    pub amount: Option<i64>,
+    /// 解釈できた摘要。
+    pub description: Option<String>,
+    /// 解釈できた取引先。
+    pub counterparty: Option<String>,
+    /// 候補の `content_hash`。
+    pub content_hash: Option<String>,
+    /// 登録予定の仕訳（不正行は `None`）。
+    pub journal: Option<PendingJournalDto>,
+    /// 状態。
+    pub status: CandidateStatusDto,
+}
+
+impl From<ImportCandidate> for ImportCandidateDto {
+    fn from(value: ImportCandidate) -> Self {
+        Self {
+            row_number: value.row_number,
+            date: value.date.map(|date| date.as_str().to_owned()),
+            amount: value.amount,
+            description: value.description,
+            counterparty: value.counterparty,
+            content_hash: value.content_hash,
+            journal: value.journal.map(Into::into),
+            status: value.status.into(),
+        }
+    }
+}
+
+/// CSV 取込のプレビュー結果。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ImportPreviewDto {
+    /// 取込元の識別子。
+    pub source: String,
+    /// 取込元の種別。
+    pub kind: SourceKind,
+    /// 元ファイル名。
+    pub file_name: Option<String>,
+    /// 元バイト列の `SHA-256`。
+    pub file_sha256: String,
+    /// 判定した文字コード。
+    pub encoding: CsvEncoding,
+    /// データ行数。
+    pub rows_total: usize,
+    /// 件数内訳。
+    pub summary: ImportSummaryDto,
+    /// 行ごとの候補。
+    pub candidates: Vec<ImportCandidateDto>,
+}
+
+impl From<ImportPreview> for ImportPreviewDto {
+    fn from(value: ImportPreview) -> Self {
+        Self {
+            source: value.source,
+            kind: value.kind,
+            file_name: value.file_name,
+            file_sha256: value.file_sha256,
+            encoding: value.encoding,
+            rows_total: value.rows_total,
+            summary: value.summary.into(),
+            candidates: value.candidates.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+/// CSV 取込の適用結果。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ImportApplyResultDto {
+    /// `import_sources` の ID。
+    pub import_id: i64,
+    /// 実行時のプレビュー。
+    pub preview: ImportPreviewDto,
+    /// 登録した仕訳の ID。
+    pub journal_ids: Vec<i64>,
+    /// 登録した仕訳数。
+    pub rows_imported: usize,
+    /// 重複でスキップした行数。
+    pub rows_duplicate: usize,
+}
+
+impl From<ImportApplyResult> for ImportApplyResultDto {
+    fn from(value: ImportApplyResult) -> Self {
+        Self {
+            import_id: value.import_id,
+            preview: value.preview.into(),
+            journal_ids: value.journal_ids,
+            rows_imported: value.rows_imported,
+            rows_duplicate: value.rows_duplicate,
+        }
+    }
+}
+
+/// 取込履歴の 1 件。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ImportSourceDto {
+    /// 履歴 ID。
+    pub id: i64,
+    /// 取込元の識別子。
+    pub source: String,
+    /// 取込元の種別。
+    pub kind: SourceKind,
+    /// 元ファイル名。
+    pub file_name: Option<String>,
+    /// 元バイト列の `SHA-256`。
+    pub file_sha256: String,
+    /// 取り込んだ日時。
+    pub imported_at: String,
+    /// 対象データ行数。
+    pub rows_total: i64,
+    /// 登録した仕訳数。
+    pub rows_imported: i64,
+    /// 重複でスキップした行数。
+    pub rows_duplicate: i64,
+}
+
+impl From<ImportSourceRecord> for ImportSourceDto {
+    fn from(value: ImportSourceRecord) -> Self {
+        Self {
+            id: value.id,
+            source: value.source,
+            kind: value.kind,
+            file_name: value.file_name,
+            file_sha256: value.file_sha256,
+            imported_at: value.imported_at,
+            rows_total: value.rows_total,
+            rows_imported: value.rows_imported,
+            rows_duplicate: value.rows_duplicate,
+        }
+    }
 }

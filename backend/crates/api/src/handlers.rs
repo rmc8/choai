@@ -5,13 +5,15 @@ use axum::extract::rejection::{JsonRejection, PathRejection, QueryRejection};
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
-use choai_core::{Account, FiscalYearStatus, TaxYear};
+use base64::Engine as _;
+use choai_core::{Account, CsvImportProfile, FiscalYearStatus, TaxYear};
 use serde::Deserialize;
 
 use crate::ApiState;
 use crate::dto::{
     AccountDto, AuditLogDto, BalanceSheetDto, CreateAccount, CreateFiscalYear, CreateJournal,
-    FiscalYearDto, GeneralLedgerDto, HealthDto, JournalBookDto, JournalDto, ProfitAndLossDto,
+    FiscalYearDto, GeneralLedgerDto, HealthDto, ImportApplyResultDto, ImportCsvRequest,
+    ImportPreviewDto, ImportSourceDto, JournalBookDto, JournalDto, ProfitAndLossDto,
     TrialBalanceDto, UpdateAccount, UpdateFiscalYear, UpdateJournal, parse_year, to_new_journal,
 };
 use crate::error::ApiError;
@@ -35,7 +37,11 @@ pub(crate) struct DeleteJournalQuery {
 
 fn json_body<T>(payload: Result<Json<T>, JsonRejection>) -> Result<T, ApiError> {
     payload.map(|Json(value)| value).map_err(|err| {
-        ApiError::BadRequest(format!("リクエスト JSON が不正です: {}", err.body_text()))
+        if err.status() == StatusCode::PAYLOAD_TOO_LARGE {
+            ApiError::PayloadTooLarge
+        } else {
+            ApiError::BadRequest(format!("リクエスト JSON が不正です: {}", err.body_text()))
+        }
     })
 }
 
@@ -306,4 +312,74 @@ pub(crate) async fn journal_book(
 /// 404 フォールバック（封筒形式）。
 pub(crate) async fn fallback() -> impl IntoResponse {
     ApiError::NotFound("ルートが見つかりません".to_owned())
+}
+
+struct DecodedImport {
+    profile: CsvImportProfile,
+    file_name: Option<String>,
+    bytes: Vec<u8>,
+}
+
+fn decode_import(
+    payload: Result<Json<ImportCsvRequest>, JsonRejection>,
+) -> Result<DecodedImport, ApiError> {
+    let request = json_body(payload)?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(request.content_base64.as_bytes())
+        .map_err(|err| ApiError::BadRequest(format!("content_base64 が不正です: {err}")))?;
+    Ok(DecodedImport {
+        profile: request.profile,
+        file_name: request.file_name,
+        bytes,
+    })
+}
+
+pub(crate) async fn import_csv_preview(
+    State(state): State<ApiState>,
+    payload: Result<Json<ImportCsvRequest>, JsonRejection>,
+) -> Result<Json<ImportPreviewDto>, ApiError> {
+    let decoded = decode_import(payload)?;
+    let preview = state.db.preview_csv_import(
+        &decoded.profile,
+        decoded.file_name.as_deref(),
+        &decoded.bytes,
+    )?;
+    Ok(Json(preview.into()))
+}
+
+pub(crate) async fn import_csv_apply(
+    State(state): State<ApiState>,
+    payload: Result<Json<ImportCsvRequest>, JsonRejection>,
+) -> Result<Json<ImportApplyResultDto>, ApiError> {
+    let decoded = decode_import(payload)?;
+    let result = state.db.apply_csv_import(
+        &decoded.profile,
+        decoded.file_name.as_deref(),
+        &decoded.bytes,
+    )?;
+    Ok(Json(result.into()))
+}
+
+pub(crate) async fn list_import_sources(
+    State(state): State<ApiState>,
+) -> Result<Json<Vec<ImportSourceDto>>, ApiError> {
+    let sources = state
+        .db
+        .list_import_sources()?
+        .into_iter()
+        .map(ImportSourceDto::from)
+        .collect();
+    Ok(Json(sources))
+}
+
+pub(crate) async fn get_import_source(
+    State(state): State<ApiState>,
+    path: Result<Path<i64>, PathRejection>,
+) -> Result<Json<ImportSourceDto>, ApiError> {
+    let id = positive_id(path_param(path)?)?;
+    let found = state
+        .db
+        .get_import_source(id)?
+        .ok_or_else(|| ApiError::NotFound(format!("取込履歴が見つかりません: {id}")))?;
+    Ok(Json(found.into()))
 }

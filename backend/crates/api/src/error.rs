@@ -5,6 +5,7 @@ use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use choai_core::LedgerError;
 use choai_store::StoreError;
+use serde_json::Value;
 
 use crate::dto::{ErrorBody, ErrorEnvelope};
 
@@ -20,8 +21,15 @@ pub enum ApiError {
     NotFound(String),
     /// 状態の競合（既存・使用中・締め切られた年度・重複ハッシュ）。409。
     Conflict(String),
-    /// ドメインの検証エラー（貸借不一致・科目コード等）。422。
-    Validation(String),
+    /// ドメインの検証エラー（貸借不一致・科目コード・取込の不正行等）。422。
+    Validation {
+        /// メッセージ。
+        message: String,
+        /// 詳細（任意）。
+        details: Option<Value>,
+    },
+    /// リクエスト本文が大きすぎる。413。
+    PayloadTooLarge,
     /// 予期しない内部エラー。500（詳細は返さない）。
     Internal,
 }
@@ -33,7 +41,8 @@ impl ApiError {
             Self::Unauthorized => StatusCode::UNAUTHORIZED,
             Self::NotFound(_) => StatusCode::NOT_FOUND,
             Self::Conflict(_) => StatusCode::CONFLICT,
-            Self::Validation(_) => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::Validation { .. } => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -44,7 +53,8 @@ impl ApiError {
             Self::Unauthorized => "unauthorized",
             Self::NotFound(_) => "not_found",
             Self::Conflict(_) => "conflict",
-            Self::Validation(_) => "validation_error",
+            Self::Validation { .. } => "validation_error",
+            Self::PayloadTooLarge => "payload_too_large",
             Self::Internal => "internal_error",
         }
     }
@@ -54,8 +64,9 @@ impl ApiError {
             Self::BadRequest(message)
             | Self::NotFound(message)
             | Self::Conflict(message)
-            | Self::Validation(message) => message.clone(),
+            | Self::Validation { message, .. } => message.clone(),
             Self::Unauthorized => "認証が必要です".to_owned(),
+            Self::PayloadTooLarge => "リクエスト本文が大きすぎます".to_owned(),
             Self::Internal => "内部エラーが発生しました".to_owned(),
         }
     }
@@ -72,11 +83,15 @@ impl std::error::Error for ApiError {}
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let status = self.status_code();
+        let details = match &self {
+            Self::Validation { details, .. } => details.clone(),
+            _ => None,
+        };
         let envelope = ErrorEnvelope {
             error: ErrorBody {
                 code: self.code(),
                 message: self.message(),
-                details: None,
+                details,
             },
         };
         let mut response = (status, Json(envelope)).into_response();
@@ -99,7 +114,10 @@ impl From<LedgerError> for ApiError {
             LedgerError::DuplicateAccountCode(code) => {
                 Self::Conflict(format!("勘定科目コードが重複しています: {code}"))
             }
-            other => Self::Validation(other.to_string()),
+            other => Self::Validation {
+                message: other.to_string(),
+                details: None,
+            },
         }
     }
 }
@@ -131,6 +149,17 @@ impl From<StoreError> for ApiError {
             StoreError::DuplicateContentHash(hash) => {
                 Self::Conflict(format!("同じ content_hash の仕訳が既に存在します: {hash}"))
             }
+            StoreError::ImportAlreadyImported(file) => {
+                Self::Conflict(format!("このファイルは既に取り込まれています: {file}"))
+            }
+            StoreError::ImportHasInvalidRows(rows) => Self::Validation {
+                message: format!("取り込めない行が {} 行あります", rows.len()),
+                details: Some(serde_json::to_value(&rows).unwrap_or(Value::Null)),
+            },
+            StoreError::Imports(error) => Self::Validation {
+                message: error.to_string(),
+                details: None,
+            },
             StoreError::Ledger(error) => Self::from(error),
             _ => Self::Internal,
         }

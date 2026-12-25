@@ -9,6 +9,7 @@ workspace = true
 
 [dependencies]
 axum = "0.8"
+base64 = "0.22"
 choai-core = { path = "../core" }
 choai-store = { path = "../store" }
 serde = { version = "1", features = ["derive"] }

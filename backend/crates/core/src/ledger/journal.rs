@@ -13,12 +13,16 @@ pub enum TaxCategory {
     /// 非課税。
     Exempt,
     /// 課税売上（10%）。
+    #[serde(rename = "taxable_sale_10")]
     TaxableSale10,
     /// 課税売上（軽減 8%）。
+    #[serde(rename = "taxable_sale_8")]
     TaxableSale8,
     /// 課税仕入（10%）。
+    #[serde(rename = "taxable_purchase_10")]
     TaxablePurchase10,
     /// 課税仕入（軽減 8%）。
+    #[serde(rename = "taxable_purchase_8")]
     TaxablePurchase8,
 }
 
@@ -124,6 +128,10 @@ mod tests {
             TaxCategory::TaxablePurchase8,
         ] {
             assert_eq!(TaxCategory::parse(category.as_str()), Some(category));
+            let json = serde_json::to_string(&category).unwrap();
+            assert_eq!(json, format!("\"{}\"", category.as_str()));
+            let back: TaxCategory = serde_json::from_str(&json).unwrap();
+            assert_eq!(back, category);
         }
         assert_eq!(TaxCategory::parse("unknown"), None);
         assert_eq!(TaxCategory::default(), TaxCategory::OutOfScope);
