@@ -2,51 +2,52 @@
 	import PageHeader from '#lib/components/page-header.svelte';
 	import * as Card from '#lib/components/ui/card';
 	import * as Table from '#lib/components/ui/table';
-	import { Alert, AlertDescription, AlertTitle } from '#lib/components/ui/alert';
-	import { Badge } from '#lib/components/ui/badge';
 	import { buttonVariants } from '#lib/components/ui/button';
 	import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#lib/components/ui/empty';
-	import { Separator } from '#lib/components/ui/separator';
-	import LayoutDashboardIcon from '@lucide/svelte/icons/layout-dashboard';
-	import BookOpenIcon from '@lucide/svelte/icons/book-open';
-	import ChartColumnIcon from '@lucide/svelte/icons/chart-column';
-	import SettingsIcon from '@lucide/svelte/icons/settings';
 
 	let { data } = $props();
 
 	const years = $derived([...data.years].sort((left, right) => right.year - left.year));
 	const latestYear = $derived(years[0]?.year ?? null);
+	const issues = $derived(data.verify.issues);
 </script>
 
-<PageHeader title="ダッシュボード" description="帳簿の状態と主要画面への入口" />
+<PageHeader title="ダッシュボード" />
 
-<div class="flex flex-col gap-4">
-	{#if data.verify.issues.length === 0}
-		<Alert>
-			<AlertTitle>整合性チェック: 問題ありません</AlertTitle>
-			<AlertDescription>帳簿・監査ログ・証券台帳の検査で不整合は見つかりませんでした。</AlertDescription>
-		</Alert>
-	{:else}
-		<Alert variant="destructive">
-			<AlertTitle>整合性チェック: {data.verify.issues.length} 件の不整合</AlertTitle>
-			<AlertDescription>
-				<ul class="list-disc pl-4">
-					{#each data.verify.issues.slice(0, 10) as issue (issue.code + issue.subject)}
-						<li>{issue.message}（{issue.subject}）</li>
-					{/each}
-				</ul>
-				{#if data.verify.issues.length > 10}
-					<p class="mt-1">ほか {data.verify.issues.length - 10} 件</p>
+<div class="flex flex-col gap-6">
+	<Card.Root>
+		<Card.Content class="flex-row items-center justify-between gap-6">
+			<div class="flex min-w-0 flex-col gap-1.5">
+				{#if issues.length === 0}
+					<p class="font-serif text-lg font-semibold">帳簿は整っています</p>
+					<p class="text-muted-foreground text-sm">
+						帳簿・監査ログ・証券台帳の整合性チェックで不整合は見つかりませんでした
+					</p>
+				{:else}
+					<p class="text-destructive font-serif text-lg font-semibold">整合性チェックで不整合があります</p>
+					<ul class="text-muted-foreground list-disc pl-4 text-sm">
+						{#each issues.slice(0, 10) as issue (issue.code + issue.subject)}
+							<li>{issue.message}（{issue.subject}）</li>
+						{/each}
+					</ul>
+					{#if issues.length > 10}
+						<p class="text-muted-foreground text-sm">ほか {issues.length - 10} 件</p>
+					{/if}
 				{/if}
-			</AlertDescription>
-		</Alert>
-	{/if}
+			</div>
+			{#if issues.length === 0}
+				<div class="seal seal-lg -rotate-3" role="img" aria-label="整合性チェック済み">済</div>
+			{:else}
+				<div class="seal seal-lg seal-alert" role="img" aria-label="要確認">要</div>
+			{/if}
+		</Card.Content>
+	</Card.Root>
 
-	<div class="grid gap-4 lg:grid-cols-3">
+	<div class="grid items-start gap-6 lg:grid-cols-3">
 		<Card.Root class="lg:col-span-2">
 			<Card.Header>
 				<Card.Title>会計年度</Card.Title>
-				<Card.Description>年ごとの状態と仕訳への入口です。</Card.Description>
+				<Card.Description>年ごとの状態と仕訳への入口</Card.Description>
 			</Card.Header>
 			<Card.Content>
 				{#if years.length === 0}
@@ -71,23 +72,34 @@
 								<Table.Row>
 									<Table.Cell class="font-medium">{fiscalYear.year} 年分</Table.Cell>
 									<Table.Cell>
-										{#if fiscalYear.status === 'open'}
-											<Badge>進行中</Badge>
-										{:else}
-											<Badge variant="secondary">締め済み</Badge>
-										{/if}
+										<span class="text-muted-foreground inline-flex items-center gap-2 text-sm">
+											<span
+												class="size-1.5 rounded-full {fiscalYear.status === 'open'
+													? 'bg-seal'
+													: 'bg-muted-foreground/50'}"
+											></span>
+											{fiscalYear.status === 'open' ? '進行中' : '締め済み'}
+										</span>
 									</Table.Cell>
 									<Table.Cell>
-										<div class="flex justify-end gap-2">
+										<div class="flex justify-end gap-1">
 											<a
 												href="/journals?year={fiscalYear.year}"
-												class={buttonVariants({ variant: 'outline', size: 'sm' })}
+												class={buttonVariants({
+													variant: 'ghost',
+													size: 'sm',
+													class: 'text-muted-foreground hover:text-foreground'
+												})}
 											>
 												仕訳
 											</a>
 											<a
 												href="/reports?year={fiscalYear.year}"
-												class={buttonVariants({ variant: 'outline', size: 'sm' })}
+												class={buttonVariants({
+													variant: 'ghost',
+													size: 'sm',
+													class: 'text-muted-foreground hover:text-foreground'
+												})}
 											>
 												決算書
 											</a>
@@ -103,39 +115,25 @@
 
 		<Card.Root>
 			<Card.Header>
-				<Card.Title>ショートカット</Card.Title>
-				<Card.Description>よく使う画面へ移動します。</Card.Description>
-			</Card.Header>
-			<Card.Content class="flex flex-col gap-2">
+				<Card.Title>よく使う操作</Card.Title>
 				{#if latestYear !== null}
-					<a
-						href="/journals/new?year={latestYear}"
-						class={buttonVariants({ class: 'w-full justify-start' })}
-					>
-						<BookOpenIcon data-icon="inline-start" />
+					<Card.Description>{latestYear} 年分</Card.Description>
+				{/if}
+			</Card.Header>
+			<Card.Content class="gap-2">
+				{#if latestYear !== null}
+					<a href="/journals/new?year={latestYear}" class={buttonVariants({ class: 'w-full' })}>
 						仕訳を登録
 					</a>
 					<a
 						href="/reports?year={latestYear}"
-						class={buttonVariants({ variant: 'outline', class: 'w-full justify-start' })}
+						class={buttonVariants({ variant: 'outline', class: 'w-full bg-card' })}
 					>
-						<ChartColumnIcon data-icon="inline-start" />
 						決算書を見る
 					</a>
+				{:else}
+					<p class="text-muted-foreground text-sm">会計年度を作成すると操作できます。</p>
 				{/if}
-				<a href="/journals" class={buttonVariants({ variant: 'outline', class: 'w-full justify-start' })}>
-					<LayoutDashboardIcon data-icon="inline-start" />
-					仕訳一覧
-				</a>
-				<a href="/accounts" class={buttonVariants({ variant: 'outline', class: 'w-full justify-start' })}>
-					<LayoutDashboardIcon data-icon="inline-start" />
-					勘定科目
-				</a>
-				<Separator />
-				<a href="/settings" class={buttonVariants({ variant: 'ghost', class: 'w-full justify-start' })}>
-					<SettingsIcon data-icon="inline-start" />
-					接続設定
-				</a>
 			</Card.Content>
 		</Card.Root>
 	</div>

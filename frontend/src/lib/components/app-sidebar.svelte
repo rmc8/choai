@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import * as Sidebar from '#lib/components/ui/sidebar';
-	import BookTextIcon from '@lucide/svelte/icons/book-text';
 	import LayoutDashboardIcon from '@lucide/svelte/icons/layout-dashboard';
 	import CalendarIcon from '@lucide/svelte/icons/calendar';
 	import BookOpenIcon from '@lucide/svelte/icons/book-open';
@@ -18,26 +17,18 @@
 </script>
 
 <Sidebar.Root collapsible="icon">
-	<Sidebar.Header>
-		<Sidebar.Menu>
-			<Sidebar.MenuItem>
-				<Sidebar.MenuButton size="lg">
-					<div
-						class="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg"
-					>
-						<BookTextIcon />
-					</div>
-					<div class="flex flex-col gap-0.5 leading-none">
-						<span class="font-semibold">choai</span>
-						<span class="text-muted-foreground text-xs">確定申告サポート</span>
-					</div>
-				</Sidebar.MenuButton>
-			</Sidebar.MenuItem>
-		</Sidebar.Menu>
+	<Sidebar.Header class="px-4 pt-4 pb-2 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-2">
+		<a href="/" class="flex items-center gap-3">
+			<span class="seal" aria-hidden="true">帳</span>
+			<span class="flex flex-col leading-tight group-data-[collapsible=icon]:hidden">
+				<span class="font-serif text-[17px] font-semibold tracking-wide">choai</span>
+				<span class="text-muted-foreground text-xs">確定申告サポート</span>
+			</span>
+		</a>
 	</Sidebar.Header>
 	<Sidebar.Content>
-		<Sidebar.Group>
-			<Sidebar.GroupLabel>帳簿</Sidebar.GroupLabel>
+		<Sidebar.Group class="mt-2">
+			<Sidebar.GroupLabel class="text-muted-foreground h-8 px-2 text-xs font-normal">帳簿</Sidebar.GroupLabel>
 			<Sidebar.GroupContent>
 				<Sidebar.Menu>
 					<Sidebar.MenuItem>
@@ -93,7 +84,7 @@
 				</Sidebar.Menu>
 			</Sidebar.GroupContent>
 		</Sidebar.Group>
-		<Sidebar.Group class="mt-auto">
+		<Sidebar.Group class="mt-auto border-t border-sidebar-border pt-2">
 			<Sidebar.GroupContent>
 				<Sidebar.Menu>
 					<Sidebar.MenuItem>

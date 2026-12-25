@@ -1,8 +1,9 @@
 <script lang="ts">
 	import * as Table from '#lib/components/ui/table';
 	import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#lib/components/ui/empty';
+	import Amount from '#lib/components/reports/amount.svelte';
 	import type { Account, JournalBook } from '#lib/api/types';
-	import { formatSide, formatYen } from '#lib/format';
+	import { formatSide } from '#lib/format';
 
 	let { report, accounts }: { report: JournalBook; accounts: Account[] } = $props();
 
@@ -52,7 +53,7 @@
 									<span>
 										{formatSide(line.side)} {accountLabel(line.account_code)}
 									</span>
-									<span class="tabular-nums">{formatYen(line.amount)}</span>
+									<span class="tabular-nums"><Amount value={line.amount} /></span>
 								</span>
 							{/each}
 						</div>
@@ -60,18 +61,18 @@
 				</Table.Row>
 			{/each}
 		</Table.Body>
-		<Table.Footer>
+		<Table.Footer class="border-t-foreground/20">
 			<Table.Row>
 				<Table.Cell colspan={2} class="font-semibold">合計</Table.Cell>
 				<Table.Cell>
 					<div class="flex flex-col gap-0.5 text-xs">
 						<span class="flex justify-between gap-4">
 							<span class="font-medium">借方合計</span>
-							<span class="font-medium tabular-nums">{formatYen(report.total_debit)}</span>
+							<span class="font-medium tabular-nums"><Amount value={report.total_debit} /></span>
 						</span>
 						<span class="flex justify-between gap-4">
 							<span class="font-medium">貸方合計</span>
-							<span class="font-medium tabular-nums">{formatYen(report.total_credit)}</span>
+							<span class="font-medium tabular-nums"><Amount value={report.total_credit} /></span>
 						</span>
 					</div>
 				</Table.Cell>

@@ -1,8 +1,9 @@
 <script lang="ts">
 	import * as Table from '#lib/components/ui/table';
 	import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#lib/components/ui/empty';
+	import Amount from '#lib/components/reports/amount.svelte';
 	import type { GeneralLedger } from '#lib/api/types';
-	import { formatTaxCategory, formatYen } from '#lib/format';
+	import { formatTaxCategory } from '#lib/format';
 
 	let { report }: { report: GeneralLedger } = $props();
 
@@ -41,13 +42,17 @@
 					<Table.Cell class="font-medium">期首残高</Table.Cell>
 					<Table.Cell>—</Table.Cell>
 					<Table.Cell class="text-right tabular-nums">
-						{report.opening.side === 'debit' ? formatYen(report.opening.amount) : ''}
+						{#if report.opening.side === 'debit'}<Amount value={report.opening.amount} />{/if}
 					</Table.Cell>
 					<Table.Cell class="text-right tabular-nums">
-						{report.opening.side === 'credit' ? formatYen(report.opening.amount) : ''}
+						{#if report.opening.side === 'credit'}<Amount value={report.opening.amount} />{/if}
 					</Table.Cell>
 					<Table.Cell class="text-right tabular-nums">
-						{formatYen(report.opening.side === 'debit' ? report.opening.amount : -report.opening.amount)}
+						<Amount
+							value={report.opening.side === 'debit'
+								? report.opening.amount
+								: -report.opening.amount}
+						/>
 					</Table.Cell>
 				</Table.Row>
 			{/if}
@@ -65,20 +70,20 @@
 					</Table.Cell>
 					<Table.Cell class="text-xs">{formatTaxCategory(entry.tax_category)}</Table.Cell>
 					<Table.Cell class="text-right tabular-nums">
-						{entry.side === 'debit' ? formatYen(entry.amount) : ''}
+						{#if entry.side === 'debit'}<Amount value={entry.amount} />{/if}
 					</Table.Cell>
 					<Table.Cell class="text-right tabular-nums">
-						{entry.side === 'credit' ? formatYen(entry.amount) : ''}
+						{#if entry.side === 'credit'}<Amount value={entry.amount} />{/if}
 					</Table.Cell>
-					<Table.Cell class="text-right tabular-nums">{formatYen(entry.running_balance)}</Table.Cell>
+					<Table.Cell class="text-right tabular-nums"><Amount value={entry.running_balance} /></Table.Cell>
 				</Table.Row>
 			{/each}
 		</Table.Body>
-		<Table.Footer>
+		<Table.Footer class="border-t-foreground/20">
 			<Table.Row>
 				<Table.Cell colspan={6} class="font-semibold">期末残高</Table.Cell>
 				<Table.Cell class="text-right font-semibold tabular-nums">
-					{formatYen(report.closing_balance)}
+					<Amount value={report.closing_balance} />
 				</Table.Cell>
 			</Table.Row>
 		</Table.Footer>

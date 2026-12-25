@@ -1,8 +1,8 @@
 <script lang="ts">
 	import * as Table from '#lib/components/ui/table';
 	import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#lib/components/ui/empty';
+	import Amount from '#lib/components/reports/amount.svelte';
 	import type { TrialBalance } from '#lib/api/types';
-	import { formatYen } from '#lib/format';
 
 	let { report }: { report: TrialBalance } = $props();
 </script>
@@ -33,25 +33,25 @@
 					<Table.Cell>
 						<span class="font-mono">{row.account.code}</span> {row.account.name}
 					</Table.Cell>
-					<Table.Cell class="text-right tabular-nums">{formatYen(row.opening_debit)}</Table.Cell>
-					<Table.Cell class="text-right tabular-nums">{formatYen(row.opening_credit)}</Table.Cell>
-					<Table.Cell class="text-right tabular-nums">{formatYen(row.period_debit)}</Table.Cell>
-					<Table.Cell class="text-right tabular-nums">{formatYen(row.period_credit)}</Table.Cell>
-					<Table.Cell class="text-right tabular-nums">{formatYen(row.closing_debit)}</Table.Cell>
-					<Table.Cell class="text-right tabular-nums">{formatYen(row.closing_credit)}</Table.Cell>
+					<Table.Cell class="text-right tabular-nums"><Amount value={row.opening_debit} /></Table.Cell>
+					<Table.Cell class="text-right tabular-nums"><Amount value={row.opening_credit} /></Table.Cell>
+					<Table.Cell class="text-right tabular-nums"><Amount value={row.period_debit} /></Table.Cell>
+					<Table.Cell class="text-right tabular-nums"><Amount value={row.period_credit} /></Table.Cell>
+					<Table.Cell class="text-right tabular-nums"><Amount value={row.closing_debit} /></Table.Cell>
+					<Table.Cell class="text-right tabular-nums"><Amount value={row.closing_credit} /></Table.Cell>
 				</Table.Row>
 			{/each}
 		</Table.Body>
-		<Table.Footer>
+		<Table.Footer class="border-t-foreground/20">
 			<Table.Row>
 				<Table.Cell class="font-medium">当期合計</Table.Cell>
 				<Table.Cell></Table.Cell>
 				<Table.Cell></Table.Cell>
 				<Table.Cell class="text-right font-medium tabular-nums">
-					{formatYen(report.total_debit)}
+					<Amount value={report.total_debit} />
 				</Table.Cell>
 				<Table.Cell class="text-right font-medium tabular-nums">
-					{formatYen(report.total_credit)}
+					<Amount value={report.total_credit} />
 				</Table.Cell>
 				<Table.Cell></Table.Cell>
 				<Table.Cell></Table.Cell>

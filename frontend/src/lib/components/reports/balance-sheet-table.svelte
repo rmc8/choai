@@ -1,8 +1,8 @@
 <script lang="ts">
 	import * as Table from '#lib/components/ui/table';
 	import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#lib/components/ui/empty';
+	import Amount from '#lib/components/reports/amount.svelte';
 	import type { BalanceSheet } from '#lib/api/types';
-	import { formatYen } from '#lib/format';
 
 	let { report }: { report: BalanceSheet } = $props();
 
@@ -38,13 +38,13 @@
 					<Table.Cell>
 						<span class="font-mono">{row.account.code}</span> {row.account.name}
 					</Table.Cell>
-					<Table.Cell class="text-right tabular-nums">{formatYen(row.amount)}</Table.Cell>
+					<Table.Cell class="text-right tabular-nums"><Amount value={row.amount} /></Table.Cell>
 				</Table.Row>
 			{/each}
 			<Table.Row>
 				<Table.Cell class="font-medium">資産合計</Table.Cell>
 				<Table.Cell class="text-right font-medium tabular-nums">
-					{formatYen(report.total_assets)}
+					<Amount value={report.total_assets} />
 				</Table.Cell>
 			</Table.Row>
 			<Table.Row class="bg-muted/50">
@@ -55,13 +55,13 @@
 					<Table.Cell>
 						<span class="font-mono">{row.account.code}</span> {row.account.name}
 					</Table.Cell>
-					<Table.Cell class="text-right tabular-nums">{formatYen(row.amount)}</Table.Cell>
+					<Table.Cell class="text-right tabular-nums"><Amount value={row.amount} /></Table.Cell>
 				</Table.Row>
 			{/each}
 			<Table.Row>
 				<Table.Cell class="font-medium">負債合計</Table.Cell>
 				<Table.Cell class="text-right font-medium tabular-nums">
-					{formatYen(report.total_liabilities)}
+					<Amount value={report.total_liabilities} />
 				</Table.Cell>
 			</Table.Row>
 			<Table.Row class="bg-muted/50">
@@ -72,25 +72,25 @@
 					<Table.Cell>
 						<span class="font-mono">{row.account.code}</span> {row.account.name}
 					</Table.Cell>
-					<Table.Cell class="text-right tabular-nums">{formatYen(row.amount)}</Table.Cell>
+					<Table.Cell class="text-right tabular-nums"><Amount value={row.amount} /></Table.Cell>
 				</Table.Row>
 			{/each}
 			<Table.Row>
 				<Table.Cell>当期純利益</Table.Cell>
-				<Table.Cell class="text-right tabular-nums">{formatYen(report.net_income)}</Table.Cell>
+				<Table.Cell class="text-right tabular-nums"><Amount value={report.net_income} /></Table.Cell>
 			</Table.Row>
 			<Table.Row>
 				<Table.Cell class="font-medium">純資産合計</Table.Cell>
 				<Table.Cell class="text-right font-medium tabular-nums">
-					{formatYen(report.total_equity + report.net_income)}
+					<Amount value={report.total_equity + report.net_income} />
 				</Table.Cell>
 			</Table.Row>
 		</Table.Body>
-		<Table.Footer>
+		<Table.Footer class="border-t-foreground/20">
 			<Table.Row>
 				<Table.Cell class="font-semibold">負債・純資産合計</Table.Cell>
 				<Table.Cell class="text-right font-semibold tabular-nums">
-					{formatYen(report.total_liabilities_and_equity)}
+					<Amount value={report.total_liabilities_and_equity} />
 				</Table.Cell>
 			</Table.Row>
 		</Table.Footer>

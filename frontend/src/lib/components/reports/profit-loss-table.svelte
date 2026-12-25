@@ -1,8 +1,8 @@
 <script lang="ts">
 	import * as Table from '#lib/components/ui/table';
 	import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#lib/components/ui/empty';
+	import Amount from '#lib/components/reports/amount.svelte';
 	import type { ProfitAndLoss } from '#lib/api/types';
-	import { formatYen } from '#lib/format';
 
 	let { report }: { report: ProfitAndLoss } = $props();
 </script>
@@ -31,13 +31,13 @@
 					<Table.Cell>
 						<span class="font-mono">{row.account.code}</span> {row.account.name}
 					</Table.Cell>
-					<Table.Cell class="text-right tabular-nums">{formatYen(row.amount)}</Table.Cell>
+					<Table.Cell class="text-right tabular-nums"><Amount value={row.amount} /></Table.Cell>
 				</Table.Row>
 			{/each}
 			<Table.Row>
 				<Table.Cell class="font-medium">収益合計</Table.Cell>
 				<Table.Cell class="text-right font-medium tabular-nums">
-					{formatYen(report.total_revenue)}
+					<Amount value={report.total_revenue} />
 				</Table.Cell>
 			</Table.Row>
 			<Table.Row class="bg-muted/50">
@@ -48,21 +48,21 @@
 					<Table.Cell>
 						<span class="font-mono">{row.account.code}</span> {row.account.name}
 					</Table.Cell>
-					<Table.Cell class="text-right tabular-nums">{formatYen(row.amount)}</Table.Cell>
+					<Table.Cell class="text-right tabular-nums"><Amount value={row.amount} /></Table.Cell>
 				</Table.Row>
 			{/each}
 			<Table.Row>
 				<Table.Cell class="font-medium">費用合計</Table.Cell>
 				<Table.Cell class="text-right font-medium tabular-nums">
-					{formatYen(report.total_expense)}
+					<Amount value={report.total_expense} />
 				</Table.Cell>
 			</Table.Row>
 		</Table.Body>
-		<Table.Footer>
+		<Table.Footer class="border-t-foreground/20">
 			<Table.Row>
 				<Table.Cell class="font-semibold">当期純利益</Table.Cell>
 				<Table.Cell class="text-right font-semibold tabular-nums">
-					{formatYen(report.net_income)}
+					<Amount value={report.net_income} />
 				</Table.Cell>
 			</Table.Row>
 		</Table.Footer>

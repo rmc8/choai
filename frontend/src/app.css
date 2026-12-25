@@ -1,81 +1,95 @@
 @import 'tailwindcss';
-@import "tw-animate-css";
-@import "shadcn-svelte/tailwind.css";
-@import "@fontsource-variable/inter";
+@import 'tw-animate-css';
+@import 'shadcn-svelte/tailwind.css';
+@import '@fontsource-variable/noto-sans-jp';
+@import '@fontsource-variable/noto-serif-jp';
 
 @custom-variant dark (&:is(.dark *));
 
+/* 帳簿と申告書: 生成りの紙、墨、朱の検印 */
 :root {
-	--background: oklch(1 0 0);
-	--foreground: oklch(0.145 0 0);
-	--card: oklch(1 0 0);
-	--card-foreground: oklch(0.145 0 0);
-	--popover: oklch(1 0 0);
-	--popover-foreground: oklch(0.145 0 0);
-	--primary: oklch(0.205 0 0);
-	--primary-foreground: oklch(0.985 0 0);
-	--secondary: oklch(0.97 0 0);
-	--secondary-foreground: oklch(0.205 0 0);
-	--muted: oklch(0.97 0 0);
-	--muted-foreground: oklch(0.556 0 0);
-	--accent: oklch(0.97 0 0);
-	--accent-foreground: oklch(0.205 0 0);
-	--destructive: oklch(0.577 0.245 27.325);
-	--border: oklch(0.922 0 0);
-	--input: oklch(0.922 0 0);
-	--ring: oklch(0.708 0 0);
-	--chart-1: oklch(0.87 0 0);
-	--chart-2: oklch(0.556 0 0);
-	--chart-3: oklch(0.439 0 0);
-	--chart-4: oklch(0.371 0 0);
-	--chart-5: oklch(0.269 0 0);
-	--radius: 0.625rem;
-	--sidebar: oklch(0.985 0 0);
-	--sidebar-foreground: oklch(0.145 0 0);
-	--sidebar-primary: oklch(0.205 0 0);
-	--sidebar-primary-foreground: oklch(0.985 0 0);
-	--sidebar-accent: oklch(0.97 0 0);
-	--sidebar-accent-foreground: oklch(0.205 0 0);
-	--sidebar-border: oklch(0.922 0 0);
-	--sidebar-ring: oklch(0.708 0 0);
+	--background: #f7f4ee;
+	--foreground: #1f1b16;
+	--card: #fdfbf7;
+	--card-foreground: #1f1b16;
+	--popover: #fdfbf7;
+	--popover-foreground: #1f1b16;
+	--primary: #1f1b16;
+	--primary-foreground: #fdfbf7;
+	--secondary: #efe9df;
+	--secondary-foreground: #1f1b16;
+	--muted: #efe9df;
+	--muted-foreground: #7b7266;
+	--accent: #efe9df;
+	--accent-foreground: #1f1b16;
+	--destructive: #b03a2e;
+	--border: rgb(31 27 22 / 10%);
+	--input: rgb(31 27 22 / 14%);
+	--ring: #a83a2a;
+	--chart-1: #e4dccd;
+	--chart-2: #bfb4a0;
+	--chart-3: #8d8270;
+	--chart-4: #5e554a;
+	--chart-5: #1f1b16;
+	--radius: 0.75rem;
+	--seal: #a83a2a;
+	--seal-foreground: #fdfbf7;
+	--sidebar: #f3efe6;
+	--sidebar-foreground: #1f1b16;
+	--sidebar-primary: #1f1b16;
+	--sidebar-primary-foreground: #fdfbf7;
+	--sidebar-accent: #e9e2d4;
+	--sidebar-accent-foreground: #1f1b16;
+	--sidebar-border: rgb(31 27 22 / 10%);
+	--sidebar-ring: #a83a2a;
 }
 
 .dark {
-	--background: oklch(0.145 0 0);
-	--foreground: oklch(0.985 0 0);
-	--card: oklch(0.205 0 0);
-	--card-foreground: oklch(0.985 0 0);
-	--popover: oklch(0.205 0 0);
-	--popover-foreground: oklch(0.985 0 0);
-	--primary: oklch(0.922 0 0);
-	--primary-foreground: oklch(0.205 0 0);
-	--secondary: oklch(0.269 0 0);
-	--secondary-foreground: oklch(0.985 0 0);
-	--muted: oklch(0.269 0 0);
-	--muted-foreground: oklch(0.708 0 0);
-	--accent: oklch(0.269 0 0);
-	--accent-foreground: oklch(0.985 0 0);
-	--destructive: oklch(0.704 0.191 22.216);
-	--border: oklch(1 0 0 / 10%);
-	--input: oklch(1 0 0 / 15%);
-	--ring: oklch(0.556 0 0);
-	--chart-1: oklch(0.87 0 0);
-	--chart-2: oklch(0.556 0 0);
-	--chart-3: oklch(0.439 0 0);
-	--chart-4: oklch(0.371 0 0);
-	--chart-5: oklch(0.269 0 0);
-	--sidebar: oklch(0.205 0 0);
-	--sidebar-foreground: oklch(0.985 0 0);
-	--sidebar-primary: oklch(0.488 0.243 264.376);
-	--sidebar-primary-foreground: oklch(0.985 0 0);
-	--sidebar-accent: oklch(0.269 0 0);
-	--sidebar-accent-foreground: oklch(0.985 0 0);
-	--sidebar-border: oklch(1 0 0 / 10%);
-	--sidebar-ring: oklch(0.556 0 0);
+	--background: #161513;
+	--foreground: #efe9de;
+	--card: #1c1a18;
+	--card-foreground: #efe9de;
+	--popover: #1c1a18;
+	--popover-foreground: #efe9de;
+	--primary: #efe9de;
+	--primary-foreground: #1c1a18;
+	--secondary: #262421;
+	--secondary-foreground: #efe9de;
+	--muted: #262421;
+	--muted-foreground: #8a847a;
+	--accent: #262421;
+	--accent-foreground: #efe9de;
+	--destructive: #e5484d;
+	--border: rgb(239 233 222 / 8%);
+	--input: rgb(239 233 222 / 14%);
+	--ring: #d9795f;
+	--chart-1: #2e2b27;
+	--chart-2: #5a5347;
+	--chart-3: #857c6d;
+	--chart-4: #b3a895;
+	--chart-5: #efe9de;
+	--seal: #d9795f;
+	--seal-foreground: #1c1a18;
+	--sidebar: #12110f;
+	--sidebar-foreground: #efe9de;
+	--sidebar-primary: #efe9de;
+	--sidebar-primary-foreground: #1c1a18;
+	--sidebar-accent: #232120;
+	--sidebar-accent-foreground: #efe9de;
+	--sidebar-border: rgb(239 233 222 / 8%);
+	--sidebar-ring: #d9795f;
+}
+
+@theme {
+	--default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @theme inline {
-	--font-sans: 'Inter Variable', sans-serif;
+	--font-sans: 'Noto Sans JP Variable', 'Noto Sans JP', system-ui, sans-serif;
+	--font-serif: 'Noto Serif JP Variable', 'Noto Serif JP', serif;
+	--font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	--color-seal: var(--seal);
+	--color-seal-foreground: var(--seal-foreground);
 	--color-sidebar-ring: var(--sidebar-ring);
 	--color-sidebar-border: var(--sidebar-border);
 	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -120,10 +134,73 @@
 	* {
 		@apply border-border outline-ring/50;
 	}
-	body {
-		@apply bg-background text-foreground;
-	}
 	html {
 		@apply font-sans;
+		-webkit-text-size-adjust: 100%;
+	}
+	body {
+		@apply bg-background text-foreground;
+		font-feature-settings: 'palt' 1;
+		line-height: 1.65;
+		line-break: strict;
+		overflow-wrap: break-word;
+	}
+	h1,
+	h2,
+	h3 {
+		text-wrap: balance;
+	}
+	code,
+	kbd,
+	samp,
+	.font-mono {
+		font-variant-numeric: tabular-nums;
+	}
+}
+
+@layer components {
+	/* 朱の検印。ロゴマークとダッシュボードの整合性チェックに使う */
+	.seal {
+		display: inline-grid;
+		place-items: center;
+		width: 2.25rem;
+		height: 2.25rem;
+		flex: none;
+		border: 2px solid var(--seal);
+		border-radius: 4px;
+		outline: 1px solid var(--seal);
+		outline-offset: -4px;
+		color: var(--seal);
+		font-family: var(--font-serif);
+		font-size: 1.125rem;
+		font-weight: 600;
+		line-height: 1;
+		user-select: none;
+	}
+	.seal-lg {
+		width: 4rem;
+		height: 4rem;
+		border-radius: 6px;
+		outline-offset: -6px;
+		font-size: 2rem;
+	}
+	.seal-alert {
+		border-color: var(--destructive);
+		outline-color: var(--destructive);
+		color: var(--destructive);
+	}
+
+	/* サイドバーの現在地: 左の朱の縦線 */
+	[data-slot='sidebar-menu-button'][data-active='true'] {
+		position: relative;
+	}
+	[data-slot='sidebar-menu-button'][data-active='true']::before {
+		content: '';
+		position: absolute;
+		inset-block: 8px;
+		inset-inline-start: 0;
+		width: 2px;
+		border-radius: 2px;
+		background: var(--seal);
 	}
 }

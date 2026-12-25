@@ -84,7 +84,7 @@
 		<Tabs.Content value="trial">
 			<Card.Root>
 				<Card.Header>
-					<Card.Title>{data.selectedYear} 年分 残高試算表</Card.Title>
+					<Card.Title class="font-serif text-lg font-semibold">{data.selectedYear} 年分 残高試算表</Card.Title>
 				</Card.Header>
 				<Card.Content>
 					<TrialBalanceTable report={data.trialBalance} />
@@ -94,7 +94,7 @@
 		<Tabs.Content value="pl">
 			<Card.Root>
 				<Card.Header>
-					<Card.Title>{data.selectedYear} 年分 損益計算書</Card.Title>
+					<Card.Title class="font-serif text-lg font-semibold">{data.selectedYear} 年分 損益計算書</Card.Title>
 				</Card.Header>
 				<Card.Content>
 					<ProfitLossTable report={data.profitAndLoss} />
@@ -104,7 +104,7 @@
 		<Tabs.Content value="bs">
 			<Card.Root>
 				<Card.Header>
-					<Card.Title>{data.selectedYear} 年分 貸借対照表</Card.Title>
+					<Card.Title class="font-serif text-lg font-semibold">{data.selectedYear} 年分 貸借対照表</Card.Title>
 				</Card.Header>
 				<Card.Content>
 					<BalanceSheetTable report={data.balanceSheet} />
@@ -114,7 +114,7 @@
 		<Tabs.Content value="gl">
 			<Card.Root>
 				<Card.Header class="flex flex-row flex-wrap items-center justify-between gap-4">
-					<Card.Title>{data.selectedYear} 年分 総勘定元帳</Card.Title>
+					<Card.Title class="font-serif text-lg font-semibold">{data.selectedYear} 年分 総勘定元帳</Card.Title>
 					<Select.Root
 						type="single"
 						value={account}
@@ -153,7 +153,7 @@
 		<Tabs.Content value="book">
 			<Card.Root>
 				<Card.Header>
-					<Card.Title>{data.selectedYear} 年分 仕訳帳</Card.Title>
+					<Card.Title class="font-serif text-lg font-semibold">{data.selectedYear} 年分 仕訳帳</Card.Title>
 				</Card.Header>
 				<Card.Content>
 					<JournalBookTable report={data.journalBook} accounts={data.accounts} />

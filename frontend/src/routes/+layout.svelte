@@ -33,13 +33,12 @@
 	<Sidebar.Provider>
 		<AppSidebar />
 		<Sidebar.Inset>
-			<header class="flex h-12 items-center gap-2 border-b px-4">
+			<header class="flex h-14 shrink-0 items-center gap-2 border-b px-4 md:px-6">
 				<Sidebar.Trigger />
-				<span class="text-muted-foreground text-sm font-medium">choai</span>
 			</header>
-			<main class="flex-1 p-4 md:p-6">
+			<div class="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 md:px-8 md:py-8">
 				{@render children()}
-			</main>
+			</div>
 		</Sidebar.Inset>
 	</Sidebar.Provider>
 {/if}

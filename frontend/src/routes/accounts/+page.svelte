@@ -9,7 +9,6 @@
 	import * as Select from '#lib/components/ui/select';
 	import * as Table from '#lib/components/ui/table';
 	import { Alert, AlertDescription } from '#lib/components/ui/alert';
-	import { Badge } from '#lib/components/ui/badge';
 	import { Button } from '#lib/components/ui/button';
 	import { Input } from '#lib/components/ui/input';
 	import { Spinner } from '#lib/components/ui/spinner';
@@ -169,17 +168,23 @@
 						<Table.Row>
 							<Table.Cell class="font-mono">{account.code}</Table.Cell>
 							<Table.Cell>{account.name}</Table.Cell>
-							<Table.Cell>
-								<Badge variant="secondary">{formatAccountCategory(account.category)}</Badge>
+							<Table.Cell class="text-muted-foreground text-sm">
+								{formatAccountCategory(account.category)}
 							</Table.Cell>
 							<Table.Cell>
-								<div class="flex justify-end gap-2">
-									<Button variant="outline" size="sm" onclick={() => openEdit(account)}>
+								<div class="flex justify-end gap-1">
+									<Button
+										variant="ghost"
+										size="sm"
+										class="text-muted-foreground hover:text-foreground"
+										onclick={() => openEdit(account)}
+									>
 										名称変更
 									</Button>
 									<Button
-										variant="outline"
+										variant="ghost"
 										size="sm"
+										class="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
 										onclick={() => {
 											deleteError = null;
 											deleteTarget = account;

@@ -8,7 +8,6 @@
 	import * as AlertDialog from '#lib/components/ui/alert-dialog';
 	import * as Field from '#lib/components/ui/field';
 	import { Alert, AlertDescription } from '#lib/components/ui/alert';
-	import { Badge } from '#lib/components/ui/badge';
 	import { Button, buttonVariants } from '#lib/components/ui/button';
 	import { Input } from '#lib/components/ui/input';
 	import { Spinner } from '#lib/components/ui/spinner';
@@ -103,7 +102,10 @@
 			{#if data.selectedYear !== null}
 				{data.selectedYear} 年分の仕訳
 				{#if data.selectedStatus === 'closed'}
-					<Badge variant="secondary">締め済み</Badge>
+					<span class="text-muted-foreground inline-flex items-center gap-2 text-sm font-normal">
+						<span class="bg-muted-foreground/50 size-1.5 rounded-full"></span>
+						締め済み
+					</span>
 				{/if}
 			{:else}
 				仕訳
@@ -165,16 +167,21 @@
 								{formatYen(journalTotal(journal))}
 							</Table.Cell>
 							<Table.Cell>
-								<div class="flex justify-end gap-2">
+								<div class="flex justify-end gap-1">
 									<a
 										href="/journals/{journal.id}"
-										class={buttonVariants({ variant: 'outline', size: 'sm' })}
+										class={buttonVariants({
+											variant: 'ghost',
+											size: 'sm',
+											class: 'text-muted-foreground hover:text-foreground'
+										})}
 									>
 										詳細
 									</a>
 									<Button
-										variant="outline"
+										variant="ghost"
 										size="sm"
+										class="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
 										onclick={() => {
 											deleteError = null;
 											deleteReason = '';

@@ -6,7 +6,6 @@
 	import * as Dialog from '#lib/components/ui/dialog';
 	import * as Field from '#lib/components/ui/field';
 	import * as Table from '#lib/components/ui/table';
-	import { Badge } from '#lib/components/ui/badge';
 	import { Button, buttonVariants } from '#lib/components/ui/button';
 	import { Input } from '#lib/components/ui/input';
 	import { Spinner } from '#lib/components/ui/spinner';
@@ -93,23 +92,31 @@
 						<Table.Row>
 							<Table.Cell class="font-medium">{fiscalYear.year} 年分</Table.Cell>
 							<Table.Cell>
-								{#if fiscalYear.status === 'open'}
-									<Badge>進行中</Badge>
-								{:else}
-									<Badge variant="secondary">締め済み</Badge>
-								{/if}
+								<span class="text-muted-foreground inline-flex items-center gap-2 text-sm">
+									<span
+										class="size-1.5 rounded-full {fiscalYear.status === 'open'
+											? 'bg-seal'
+											: 'bg-muted-foreground/50'}"
+									></span>
+									{fiscalYear.status === 'open' ? '進行中' : '締め済み'}
+								</span>
 							</Table.Cell>
 							<Table.Cell>
-								<div class="flex justify-end gap-2">
+								<div class="flex justify-end gap-1">
 									<a
 										href="/journals?year={fiscalYear.year}"
-										class={buttonVariants({ variant: 'outline', size: 'sm' })}
+										class={buttonVariants({
+											variant: 'ghost',
+											size: 'sm',
+											class: 'text-muted-foreground hover:text-foreground'
+										})}
 									>
 										仕訳を見る
 									</a>
 									<Button
-										variant="outline"
+										variant="ghost"
 										size="sm"
+										class="text-muted-foreground hover:text-foreground"
 										disabled={togglingYear !== null}
 										onclick={() => void toggleStatus(fiscalYear)}
 									>

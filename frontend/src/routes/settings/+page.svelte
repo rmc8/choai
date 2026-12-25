@@ -4,7 +4,6 @@
 	import { toast } from 'svelte-sonner';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import * as Card from '#lib/components/ui/card';
-	import { Badge } from '#lib/components/ui/badge';
 	import { Button } from '#lib/components/ui/button';
 	import { Separator } from '#lib/components/ui/separator';
 	import { errorMessage } from '#lib/api/errors';
@@ -53,16 +52,22 @@
 			<Separator />
 			<div class="flex items-center justify-between gap-4">
 				<span class="text-sm font-medium">アクセストークン</span>
-				{#if hasToken}
-					<Badge>保存済み</Badge>
-				{:else}
-					<Badge variant="secondary">未設定</Badge>
-				{/if}
+				<span class="inline-flex items-center gap-2 text-sm">
+					<span
+						class="size-1.5 rounded-full {hasToken ? 'bg-seal' : 'bg-muted-foreground/50'}"
+					></span>
+					{hasToken ? '保存済み' : '未設定'}
+				</span>
 			</div>
 		</Card.Content>
 		<Card.Footer class="flex flex-wrap gap-2">
 			<Button onclick={() => void goto('/setup')}>トークンを変更</Button>
-			<Button variant="outline" onclick={forgetToken} disabled={!hasToken}>
+			<Button
+				variant="ghost"
+				class="text-muted-foreground hover:text-foreground"
+				onclick={forgetToken}
+				disabled={!hasToken}
+			>
 				トークンを削除
 			</Button>
 		</Card.Footer>

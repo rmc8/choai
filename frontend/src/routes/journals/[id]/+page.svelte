@@ -8,7 +8,6 @@
 	import * as AlertDialog from '#lib/components/ui/alert-dialog';
 	import * as Field from '#lib/components/ui/field';
 	import { Alert, AlertDescription } from '#lib/components/ui/alert';
-	import { Badge } from '#lib/components/ui/badge';
 	import { Button, buttonVariants } from '#lib/components/ui/button';
 	import { Input } from '#lib/components/ui/input';
 	import { Spinner } from '#lib/components/ui/spinner';
@@ -59,12 +58,16 @@
 	{#snippet actions()}
 		<a
 			href="/journals?year={journal.fiscal_year}"
-			class={buttonVariants({ variant: 'outline' })}
+			class={buttonVariants({
+				variant: 'ghost',
+				class: 'text-muted-foreground hover:text-foreground'
+			})}
 		>
 			一覧へ戻る
 		</a>
 		<Button
-			variant="outline"
+			variant="ghost"
+			class="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
 			onclick={() => {
 				deleteError = null;
 				deleteReason = '';
@@ -120,8 +123,8 @@
 					<Table.Body>
 						{#each data.audit as entry (entry.id)}
 							<Table.Row>
-								<Table.Cell>
-									<Badge variant="secondary">{formatAuditAction(entry.action)}</Badge>
+								<Table.Cell class="text-muted-foreground text-sm">
+									{formatAuditAction(entry.action)}
 								</Table.Cell>
 								<Table.Cell class="font-mono text-xs whitespace-nowrap">
 									{entry.created_at}

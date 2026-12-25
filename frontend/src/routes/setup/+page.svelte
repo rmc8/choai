@@ -35,9 +35,13 @@
 
 <Card.Root class="w-full max-w-md">
 	<Card.Header>
-		<Card.Title>接続設定</Card.Title>
+		<div class="mb-2 flex items-center gap-3">
+			<span class="seal" aria-hidden="true">帳</span>
+			<span class="font-serif text-[17px] font-semibold tracking-wide">choai</span>
+		</div>
+		<Card.Title class="font-serif text-lg font-semibold">接続設定</Card.Title>
 		<Card.Description>
-			アクセストークンを入力して choai に接続します。トークンはこのブラウザに保存されます。
+			アクセストークンを入力して choai に接続します。トークンはこのブラウザに保存されます
 		</Card.Description>
 	</Card.Header>
 	<Card.Content>
