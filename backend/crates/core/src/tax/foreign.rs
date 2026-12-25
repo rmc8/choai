@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use crate::{KernelError, SourceRef, TaxYear, Yen, mul_div_floor};
 
 use crate::tax::TaxError;
+use crate::tax::rules::TaxRules;
 use crate::tax::types::{
     CarryoverUsed, ForeignTaxCarryover, ForeignTaxCreditInput, ForeignTaxCreditResult,
 };
@@ -291,6 +292,7 @@ fn build_carryover_out(
 ///
 /// # Errors
 ///
+/// - 対応していない年分のとき [`TaxError::UnsupportedTaxYear`]
 /// - 入力に負の値があるとき [`TaxError::NegativeAmount`]
 /// - 繰越の年分が対象年分の前年以前 3 年内にないとき
 ///   [`TaxError::ForeignTaxCarryoverOutOfRange`]
@@ -300,6 +302,7 @@ fn build_carryover_out(
 pub fn calculate_foreign_tax_credit(
     input: &ForeignTaxCreditInput<'_>,
 ) -> Result<ForeignTaxCreditResult, TaxError> {
+    let _ = TaxRules::for_year(input.tax_year)?;
     validate_input(input)?;
     let mut states = validate_carryovers(input.tax_year, input.carryovers)?;
     let limits = compute_limits(input)?;
