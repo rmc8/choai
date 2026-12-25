@@ -4,6 +4,7 @@ use axum::Json;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use choai_core::LedgerError;
+use choai_core::tax::TaxError;
 use choai_store::StoreError;
 use serde_json::Value;
 
@@ -118,6 +119,15 @@ impl From<LedgerError> for ApiError {
                 message: other.to_string(),
                 details: None,
             },
+        }
+    }
+}
+
+impl From<TaxError> for ApiError {
+    fn from(value: TaxError) -> Self {
+        Self::Validation {
+            message: value.to_string(),
+            details: None,
         }
     }
 }

@@ -368,6 +368,24 @@ fn carryover_validation_errors() {
 }
 
 #[test]
+fn unsupported_tax_year_is_error() {
+    let mut input = input(
+        200_000,
+        4_200,
+        6_000_000,
+        3_000_000,
+        50_000,
+        LocalTaxResidence::NonDesignatedCity,
+        &[],
+    );
+    input.tax_year = year(2024);
+    assert_eq!(
+        calculate_foreign_tax_credit(&input).unwrap_err(),
+        TaxError::UnsupportedTaxYear(2024)
+    );
+}
+
+#[test]
 fn result_has_sources_and_assumptions() {
     let result = base(50_000);
     assert_ne!(result.sources.len(), 0);

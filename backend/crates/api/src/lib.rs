@@ -10,6 +10,8 @@ mod auth;
 pub mod dto;
 pub mod error;
 mod handlers;
+pub mod tax_dto;
+mod tax_handlers;
 #[cfg(test)]
 mod tests;
 
@@ -145,6 +147,11 @@ pub fn router(state: ApiState) -> Router {
         .route("/v1/reports/bs", get(handlers::balance_sheet))
         .route("/v1/reports/general-ledger", get(handlers::general_ledger))
         .route("/v1/reports/journal-book", get(handlers::journal_book))
+        .route("/v1/tax/income", post(tax_handlers::calculate_income))
+        .route(
+            "/v1/tax/foreign-credit",
+            post(tax_handlers::calculate_foreign_credit),
+        )
         .merge(import_routes)
         .fallback(handlers::fallback)
         .layer(DefaultBodyLimit::max(BODY_LIMIT))

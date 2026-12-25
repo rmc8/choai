@@ -35,7 +35,7 @@ pub(crate) struct DeleteJournalQuery {
     reason: Option<String>,
 }
 
-fn json_body<T>(payload: Result<Json<T>, JsonRejection>) -> Result<T, ApiError> {
+pub(crate) fn json_body<T>(payload: Result<Json<T>, JsonRejection>) -> Result<T, ApiError> {
     payload.map(|Json(value)| value).map_err(|err| {
         if err.status() == StatusCode::PAYLOAD_TOO_LARGE {
             ApiError::PayloadTooLarge

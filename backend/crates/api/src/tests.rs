@@ -3,6 +3,7 @@
 #![allow(clippy::unwrap_used, reason = "テストでは unwrap で失敗を表す")]
 
 mod imports;
+mod tax;
 
 use std::sync::Arc;
 
