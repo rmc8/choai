@@ -260,6 +260,7 @@ test('所得税タブから申告書の欄へ割り当て、証券引き継ぎ�
 
 		await page.getByRole('button', { name: '申告書の欄へ割り当てる' }).click();
 		await expect(page.getByText('2025 年分 申告書の欄の割り当て')).toBeVisible();
+		await expect(page.getByRole('button', { name: '印刷 / PDF で保存' })).toBeVisible();
 		await expect(page.getByRole('heading', { name: '第一表', exact: true })).toBeVisible();
 		await expect(page.getByRole('heading', { name: '第三表', exact: true })).toBeVisible();
 

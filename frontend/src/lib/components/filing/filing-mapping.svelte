@@ -2,11 +2,24 @@
 	import * as Card from '#lib/components/ui/card';
 	import * as Table from '#lib/components/ui/table';
 	import { Alert, AlertDescription } from '#lib/components/ui/alert';
+	import { Button } from '#lib/components/ui/button';
 	import Amount from '#lib/components/reports/amount.svelte';
 	import TaxResultEvidence from '#lib/components/tax/tax-result-evidence.svelte';
+	import PrinterIcon from '@lucide/svelte/icons/printer';
 	import type { FilingField, FilingForm, FilingMapping } from '#lib/api/types';
 
 	let { mapping }: { mapping: FilingMapping } = $props();
+
+	function printSummary(): void {
+		document.body.classList.add('printing-filing');
+		const cleanup = () => {
+			document.body.classList.remove('printing-filing');
+		};
+		window.addEventListener('afterprint', cleanup, { once: true });
+		window.print();
+		// afterprint が発火しない環境向けのフォールバック
+		window.setTimeout(cleanup, 1000);
+	}
 
 	const FORM_ORDER: readonly { key: FilingForm; title: string }[] = [
 		{ key: 'first', title: '第一表' },
@@ -26,14 +39,20 @@
 	});
 </script>
 
-<Card.Root class="min-w-0">
-	<Card.Header>
-		<Card.Title class="font-serif text-lg font-semibold">
-			{mapping.tax_year} 年分 申告書の欄の割り当て
-		</Card.Title>
-		<Card.Description>
-			確定申告書の様式ごとの記入欄と金額（入力・結果は保存していません）
-		</Card.Description>
+<Card.Root class="filing-print-area min-w-0">
+	<Card.Header class="flex flex-row flex-wrap items-start justify-between gap-4">
+		<div class="flex flex-col gap-1">
+			<Card.Title class="font-serif text-lg font-semibold">
+				{mapping.tax_year} 年分 申告書の欄の割り当て
+			</Card.Title>
+			<Card.Description>
+				確定申告書等作成コーナー・e-Tax への転記用サマリー（公式提出様式ではありません・入力/結果は保存していません）
+			</Card.Description>
+		</div>
+		<Button type="button" variant="outline" size="sm" class="print:hidden" onclick={printSummary}>
+			<PrinterIcon data-icon="inline-start" />
+			印刷 / PDF で保存
+		</Button>
 	</Card.Header>
 	<Card.Content class="flex flex-col gap-6">
 		{#if mapping.requires_supplementary}

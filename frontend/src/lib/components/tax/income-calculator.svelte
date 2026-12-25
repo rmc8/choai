@@ -303,7 +303,7 @@
 	});
 </script>
 
-<Card.Root>
+<Card.Root data-print-hide-on-filing>
 	<Card.Header>
 		<Card.Title class="font-serif text-lg font-semibold">所得税の計算</Card.Title>
 		<Card.Description>
@@ -719,7 +719,7 @@
 </Card.Root>
 
 {#if result !== null && evidence !== null}
-	<Card.Root class="min-w-0">
+	<Card.Root class="min-w-0" data-print-hide-on-filing>
 		<Card.Header class="flex flex-row flex-wrap items-start justify-between gap-4">
 			<div class="flex flex-col gap-1">
 				<Card.Title class="font-serif text-lg font-semibold">{result.rules_label} 所得税の計算結果</Card.Title>

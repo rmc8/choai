@@ -204,3 +204,35 @@
 		background: var(--seal);
 	}
 }
+
+@media print {
+	body {
+		background: #fff !important;
+		color: #111 !important;
+	}
+	[data-slot='sidebar'],
+	[data-slot='sidebar-gap'],
+	[data-slot='sidebar-container'],
+	[data-slot='sidebar-rail'],
+	header,
+	[data-slot='tabs-list'],
+	.print\:hidden {
+		display: none !important;
+	}
+	body.printing-filing [data-print-hide-on-filing] {
+		display: none !important;
+	}
+	.filing-print-area {
+		border: none !important;
+		box-shadow: none !important;
+		border-radius: 0 !important;
+		padding: 0 !important;
+		background: #fff !important;
+	}
+	.filing-print-area table {
+		break-inside: auto;
+	}
+	.filing-print-area tr {
+		break-inside: avoid;
+	}
+}
