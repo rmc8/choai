@@ -10,6 +10,8 @@ mod auth;
 pub mod dto;
 pub mod error;
 mod handlers;
+pub mod securities_dto;
+mod securities_handlers;
 pub mod tax_dto;
 mod tax_handlers;
 #[cfg(test)]
@@ -19,7 +21,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use choai_store::Db;
 use thiserror::Error;
 
@@ -103,16 +105,17 @@ impl ApiState {
     }
 }
 
-/// ルーターを構築する。`/healthz` 以外のすべてのパスが Bearer 認証の対象。
-pub fn router(state: ApiState) -> Router {
-    let import_routes = Router::new()
+fn import_routes() -> Router<ApiState> {
+    Router::new()
         .route("/v1/import/csv/preview", post(handlers::import_csv_preview))
         .route("/v1/import/csv", post(handlers::import_csv_apply))
         .route("/v1/import/sources", get(handlers::list_import_sources))
         .route("/v1/import/sources/{id}", get(handlers::get_import_source))
-        .layer(DefaultBodyLimit::max(IMPORT_BODY_LIMIT));
+        .layer(DefaultBodyLimit::max(IMPORT_BODY_LIMIT))
+}
+
+fn ledger_routes() -> Router<ApiState> {
     Router::new()
-        .route("/healthz", get(handlers::healthz))
         .route(
             "/v1/fiscal-years",
             get(handlers::list_fiscal_years).post(handlers::create_fiscal_year),
@@ -152,7 +155,84 @@ pub fn router(state: ApiState) -> Router {
             "/v1/tax/foreign-credit",
             post(tax_handlers::calculate_foreign_credit),
         )
-        .merge(import_routes)
+}
+
+fn securities_routes() -> Router<ApiState> {
+    Router::new()
+        .route(
+            "/v1/tax/securities",
+            post(securities_handlers::calculate_securities_tax),
+        )
+        .route("/v1/verify", get(securities_handlers::verify))
+        .route(
+            "/v1/securities/accounts",
+            get(securities_handlers::list_accounts).post(securities_handlers::create_account),
+        )
+        .route(
+            "/v1/securities/accounts/{id}",
+            get(securities_handlers::get_account).delete(securities_handlers::delete_account),
+        )
+        .route(
+            "/v1/securities/instruments",
+            get(securities_handlers::list_instruments).post(securities_handlers::create_instrument),
+        )
+        .route(
+            "/v1/securities/instruments/{id}",
+            get(securities_handlers::get_instrument).delete(securities_handlers::delete_instrument),
+        )
+        .route(
+            "/v1/securities/transactions",
+            get(securities_handlers::list_transactions)
+                .post(securities_handlers::create_transaction),
+        )
+        .route(
+            "/v1/securities/transactions/{id}",
+            get(securities_handlers::get_transaction)
+                .delete(securities_handlers::delete_transaction),
+        )
+        .route(
+            "/v1/securities/income",
+            get(securities_handlers::list_income).post(securities_handlers::create_income),
+        )
+        .route(
+            "/v1/securities/income/{id}",
+            get(securities_handlers::get_income).delete(securities_handlers::delete_income),
+        )
+        .route(
+            "/v1/securities/rsu-vests",
+            get(securities_handlers::list_rsu_vests).post(securities_handlers::create_rsu_vest),
+        )
+        .route(
+            "/v1/securities/rsu-vests/{id}",
+            get(securities_handlers::get_rsu_vest).delete(securities_handlers::delete_rsu_vest),
+        )
+        .route(
+            "/v1/securities/loss-carryovers",
+            get(securities_handlers::list_loss_carryovers),
+        )
+        .route(
+            "/v1/securities/loss-carryovers/{year}",
+            put(securities_handlers::put_loss_carryover)
+                .delete(securities_handlers::delete_loss_carryover),
+        )
+        .route(
+            "/v1/securities/foreign-tax-carryovers",
+            get(securities_handlers::list_foreign_tax_carryovers),
+        )
+        .route(
+            "/v1/securities/foreign-tax-carryovers/{year}",
+            put(securities_handlers::put_foreign_tax_carryover)
+                .delete(securities_handlers::delete_foreign_tax_carryover),
+        )
+}
+
+/// ルーターを構築する。`/healthz` 以外のすべてのパスが Bearer 認証の対象。
+pub fn router(state: ApiState) -> Router {
+    Router::new()
+        .route("/healthz", get(handlers::healthz))
+        .merge(ledger_routes())
+        .merge(securities_routes())
+        .merge(import_routes())
         .fallback(handlers::fallback)
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .layer(axum::middleware::from_fn_with_state(

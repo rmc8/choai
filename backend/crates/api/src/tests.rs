@@ -1,8 +1,17 @@
 //! API の統合テスト（`tower::ServiceExt::oneshot` と `serve` スモーク）。
 
 #![allow(clippy::unwrap_used, reason = "テストでは unwrap で失敗を表す")]
+#![allow(
+    clippy::unreadable_literal,
+    reason = "金額・数量のテスト値は桁区切りより桁数の把握を優先する"
+)]
+#![allow(
+    clippy::too_many_lines,
+    reason = "統合テストは 1 シナリオを 1 関数で通して、準備と検証を同じ場所に置く"
+)]
 
 mod imports;
+mod securities;
 mod tax;
 
 use std::sync::Arc;

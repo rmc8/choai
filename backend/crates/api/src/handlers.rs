@@ -51,13 +51,13 @@ fn query_params<T>(params: Result<Query<T>, QueryRejection>) -> Result<T, ApiErr
     })
 }
 
-fn path_param<T>(path: Result<Path<T>, PathRejection>) -> Result<T, ApiError> {
+pub(crate) fn path_param<T>(path: Result<Path<T>, PathRejection>) -> Result<T, ApiError> {
     path.map(|Path(value)| value).map_err(|err| {
         ApiError::BadRequest(format!("パスパラメータが不正です: {}", err.body_text()))
     })
 }
 
-fn positive_id(id: i64) -> Result<i64, ApiError> {
+pub(crate) fn positive_id(id: i64) -> Result<i64, ApiError> {
     if id <= 0 {
         Err(ApiError::BadRequest(format!("ID は正の整数です: {id}")))
     } else {

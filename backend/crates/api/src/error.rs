@@ -4,6 +4,7 @@ use axum::Json;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use choai_core::LedgerError;
+use choai_core::securities::SecuritiesError;
 use choai_core::tax::TaxError;
 use choai_store::StoreError;
 use serde_json::Value;
@@ -132,6 +133,15 @@ impl From<TaxError> for ApiError {
     }
 }
 
+impl From<SecuritiesError> for ApiError {
+    fn from(value: SecuritiesError) -> Self {
+        Self::Validation {
+            message: value.to_string(),
+            details: None,
+        }
+    }
+}
+
 impl From<StoreError> for ApiError {
     fn from(value: StoreError) -> Self {
         match value {
@@ -171,6 +181,41 @@ impl From<StoreError> for ApiError {
                 details: None,
             },
             StoreError::Ledger(error) => Self::from(error),
+            StoreError::Securities(error) => Self::from(error),
+            StoreError::Tax(error) => Self::from(error),
+            StoreError::SecuritiesAccountNotFound(id) => {
+                Self::NotFound(format!("証券口座が見つかりません: {id}"))
+            }
+            StoreError::SecuritiesInstrumentNotFound(id) => {
+                Self::NotFound(format!("銘柄が見つかりません: {id}"))
+            }
+            StoreError::SecuritiesTransactionNotFound(id) => {
+                Self::NotFound(format!("証券取引が見つかりません: {id}"))
+            }
+            StoreError::SecuritiesIncomeNotFound(id) => {
+                Self::NotFound(format!("証券収益が見つかりません: {id}"))
+            }
+            StoreError::SecuritiesRsuVestNotFound(id) => {
+                Self::NotFound(format!("RSU 受給が見つかりません: {id}"))
+            }
+            StoreError::SecuritiesCarryoverNotFound(year) => {
+                Self::NotFound(format!("繰越損失の残高が見つかりません: {year}"))
+            }
+            StoreError::ForeignTaxCarryoverNotFound(year) => {
+                Self::NotFound(format!("外国税額控除の繰越残高が見つかりません: {year}"))
+            }
+            StoreError::SecuritiesAccountAlreadyExists(key) => {
+                Self::Conflict(format!("証券口座は既に存在します: {key}"))
+            }
+            StoreError::SecuritiesAccountInUse(id) => {
+                Self::Conflict(format!("証券口座は使用中です: {id}"))
+            }
+            StoreError::SecuritiesInstrumentAlreadyExists(key) => {
+                Self::Conflict(format!("銘柄は既に存在します: {key}"))
+            }
+            StoreError::SecuritiesInstrumentInUse(id) => {
+                Self::Conflict(format!("銘柄は使用中です: {id}"))
+            }
             _ => Self::Internal,
         }
     }

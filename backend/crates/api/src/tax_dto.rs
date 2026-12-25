@@ -232,6 +232,25 @@ pub struct SecuritiesTaxSummaryDto {
     pub foreign_source_income: i64,
 }
 
+impl From<SecuritiesTaxSummary> for SecuritiesTaxSummaryDto {
+    fn from(value: SecuritiesTaxSummary) -> Self {
+        Self {
+            tax_year: value.tax_year.year(),
+            rsu_salary_revenue: value.rsu_salary_revenue.as_i64(),
+            general_dividends: value.general_dividends.into(),
+            separate_listed_gain_before: value.separate_listed_gain_before.as_i64(),
+            separate_listed_gain_after: value.separate_listed_gain_after.as_i64(),
+            separate_dividend_before: value.separate_dividend_before.as_i64(),
+            separate_dividend_after: value.separate_dividend_after.as_i64(),
+            separate_interest_before: value.separate_interest_before.as_i64(),
+            separate_interest_after: value.separate_interest_after.as_i64(),
+            reported_withholding_tax: value.reported_withholding_tax.as_i64(),
+            foreign_tax_paid: value.foreign_tax_paid.as_i64(),
+            foreign_source_income: value.foreign_source_income.as_i64(),
+        }
+    }
+}
+
 impl SecuritiesTaxSummaryDto {
     fn into_core(self) -> Result<SecuritiesTaxSummary, ApiError> {
         Ok(SecuritiesTaxSummary {
@@ -293,7 +312,7 @@ pub struct ForeignTaxCarryoverDto {
 }
 
 impl ForeignTaxCarryoverDto {
-    fn into_core(self) -> Result<ForeignTaxCarryover, ApiError> {
+    pub(crate) fn into_core(self) -> Result<ForeignTaxCarryover, ApiError> {
         Ok(ForeignTaxCarryover {
             year: to_tax_year(self.year, "carryover.year")?,
             excess: Yen::new(self.excess),
