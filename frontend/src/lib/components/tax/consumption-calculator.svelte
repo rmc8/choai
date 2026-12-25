@@ -11,11 +11,7 @@
 	import TaxResultEvidence from '#lib/components/tax/tax-result-evidence.svelte';
 	import { errorMessage } from '#lib/api/errors';
 	import { calculateConsumptionTax } from '#lib/api/tax';
-	import type {
-		ConsumptionMethod,
-		ConsumptionTaxResult,
-		SimplifiedBusinessClass
-	} from '#lib/api/types';
+	import type { ConsumptionMethod, ConsumptionTaxResult } from '#lib/api/types';
 	import {
 		buildConsumptionTaxRequest,
 		CONSUMPTION_METHOD_OPTIONS,
@@ -50,7 +46,7 @@
 		const row = simplifiedSales[index];
 		if (row === undefined) return;
 		const match = SIMPLIFIED_CLASS_OPTIONS.find((item) => item.value === value);
-		if (match !== undefined) row.class = match.value as SimplifiedBusinessClass;
+		if (match !== undefined) row.class = match.value;
 	}
 
 	function addRow(): void {

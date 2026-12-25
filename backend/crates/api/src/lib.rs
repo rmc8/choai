@@ -145,6 +145,10 @@ fn import_routes() -> Router<ApiState> {
     Router::new()
         .route("/v1/import/csv/preview", post(handlers::import_csv_preview))
         .route("/v1/import/csv", post(handlers::import_csv_apply))
+        .route(
+            "/v1/fx/rates/import",
+            post(fx_handlers::import_fx_rates_csv),
+        )
         .route("/v1/import/sources", get(handlers::list_import_sources))
         .route("/v1/import/sources/{id}", get(handlers::get_import_source))
         .layer(DefaultBodyLimit::max(IMPORT_BODY_LIMIT))
@@ -156,10 +160,6 @@ fn filing_fx_backup_routes() -> Router<ApiState> {
         .route(
             "/v1/fx/rates",
             get(fx_handlers::list_fx_rates).post(fx_handlers::create_fx_rate),
-        )
-        .route(
-            "/v1/fx/rates/import",
-            post(fx_handlers::import_fx_rates_csv),
         )
         .route("/v1/fx/rates/lookup", get(fx_handlers::lookup_fx_rate))
         .route("/v1/fx/convert", post(fx_handlers::convert_fx))

@@ -21,7 +21,20 @@ import { get, writable } from 'svelte/store';
 import { parseAmount } from '#lib/format';
 import { parseAmounts, type BuildResult } from '#lib/amounts';
 
-export type TaxTab = 'income' | 'foreign' | 'securities' | 'consumption' | 'resident' | 'housing';
+export const TAX_TABS = [
+	'income',
+	'foreign',
+	'securities',
+	'consumption',
+	'resident',
+	'housing'
+] as const;
+
+export type TaxTab = (typeof TAX_TABS)[number];
+
+export function isTaxTab(value: string | null | undefined): value is TaxTab {
+	return TAX_TABS.some((tab) => tab === value);
+}
 
 export const DEFAULT_TAX_YEAR = 2025;
 

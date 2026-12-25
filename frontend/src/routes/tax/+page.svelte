@@ -9,7 +9,7 @@
 	import ConsumptionCalculator from '#lib/components/tax/consumption-calculator.svelte';
 	import ResidentCalculator from '#lib/components/tax/resident-calculator.svelte';
 	import HousingLoanCalculator from '#lib/components/tax/housing-loan-calculator.svelte';
-	import type { TaxTab } from '#lib/tax';
+	import { isTaxTab, type TaxTab } from '#lib/tax';
 
 	let { data } = $props();
 
@@ -20,15 +20,7 @@
 	});
 
 	function changeTab(value: string | undefined): void {
-		if (
-			value !== 'income' &&
-			value !== 'foreign' &&
-			value !== 'securities' &&
-			value !== 'consumption' &&
-			value !== 'resident' &&
-			value !== 'housing'
-		)
-			return;
+		if (!isTaxTab(value)) return;
 		tab = value;
 		void goto(`/tax?tab=${value}`, { replaceState: true });
 	}

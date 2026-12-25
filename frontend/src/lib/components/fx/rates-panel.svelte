@@ -72,7 +72,8 @@
 	}
 
 	function onImportFileChange(event: Event): void {
-		const input = event.currentTarget as HTMLInputElement;
+		const input = event.currentTarget;
+		if (!(input instanceof HTMLInputElement)) return;
 		importFile = input.files?.[0] ?? null;
 	}
 

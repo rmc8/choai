@@ -138,8 +138,17 @@ fn ensure_supported_year(year: TaxYear) -> Result<(), TaxError> {
     }
 }
 
+fn validate_marginal_rate(rate: u8) -> Result<(), TaxError> {
+    if matches!(rate, 0 | 5 | 10 | 20 | 23 | 33 | 40 | 45) {
+        Ok(())
+    } else {
+        Err(TaxError::InvalidMarginalRate(rate))
+    }
+}
+
 fn validate_input(input: &ResidentTaxInput) -> Result<(), TaxError> {
     ensure_supported_year(input.tax_year)?;
+    validate_marginal_rate(input.income_tax_marginal_rate_percent)?;
     ensure_non_negative("total_income", input.total_income)?;
     ensure_non_negative(
         "deductions_excluding_basic",

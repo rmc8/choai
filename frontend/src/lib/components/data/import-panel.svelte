@@ -128,7 +128,8 @@
 	}
 
 	function onFileChange(event: Event): void {
-		const input = event.currentTarget as HTMLInputElement;
+		const input = event.currentTarget;
+		if (!(input instanceof HTMLInputElement)) return;
 		selectedFile = input.files?.[0] ?? null;
 		markDirty();
 	}

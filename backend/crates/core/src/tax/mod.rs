@@ -83,6 +83,9 @@ pub enum TaxError {
     /// 外国税額控除の繰越が全項目 0。
     #[error("外国税額控除の繰越が全項目 0 です: {0}")]
     ForeignTaxCarryoverEmpty(i32),
+    /// 所得税の限界税率が有効なブラケット値でない。
+    #[error("所得税の限界税率が不正です: {0}%（0 / 5 / 10 / 20 / 23 / 33 / 40 / 45 のみ）")]
+    InvalidMarginalRate(u8),
     /// `kernel` のエラー。
     #[error(transparent)]
     Kernel(#[from] KernelError),

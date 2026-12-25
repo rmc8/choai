@@ -147,4 +147,15 @@ fn furusato_under_2000_and_errors() {
             ..
         })
     ));
+
+    let mut bad_rate = base_input(2025);
+    bad_rate.income_tax_marginal_rate_percent = 12;
+    assert!(matches!(
+        calculate_resident_tax(&bad_rate),
+        Err(TaxError::InvalidMarginalRate(12))
+    ));
+    assert!(matches!(
+        estimate_furusato_limit(&bad_rate),
+        Err(TaxError::InvalidMarginalRate(12))
+    ));
 }
