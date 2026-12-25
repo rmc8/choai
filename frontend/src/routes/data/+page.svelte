@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import * as Tabs from '#lib/components/ui/tabs';
@@ -9,11 +8,7 @@
 
 	let { data } = $props();
 
-	let tab = $state<DataTab>(untrack(() => data.tab));
-
-	$effect(() => {
-		tab = data.tab;
-	});
+	let tab = $derived<DataTab>(data.tab);
 
 	function changeTab(value: string | undefined): void {
 		if (!isDataTab(value)) return;

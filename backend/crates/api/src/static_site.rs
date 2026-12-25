@@ -13,6 +13,14 @@ use crate::dto::{ErrorBody, ErrorEnvelope};
 use crate::error::ApiError;
 use crate::is_api_path;
 
+/// SPA の `index.html` に付ける CSP。`connect-src 'self'` で `/v1` と同一オリジンのみに
+/// 接続を限り、外部スクリプト・画像・フレームを拒否する（SvelteKit のインライン起動
+/// スクリプトとインラインの style 属性のために `'unsafe-inline'` は許可）。
+pub(crate) const SPA_CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline'; \
+    style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; \
+    connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; \
+    frame-ancestors 'none'";
+
 fn json_error(status: StatusCode, code: &'static str, message: &str) -> Response {
     (
         status,
@@ -85,7 +93,9 @@ fn file_response(path: &Path, bytes: Vec<u8>, method: &Method) -> Response {
         .header(header::CONTENT_TYPE, content_type(path))
         .header(header::CONTENT_LENGTH, bytes.len().to_string());
     if path.file_name().and_then(|name| name.to_str()) == Some("index.html") {
-        builder = builder.header(header::CACHE_CONTROL, "no-cache");
+        builder = builder
+            .header(header::CACHE_CONTROL, "no-cache")
+            .header(header::CONTENT_SECURITY_POLICY, SPA_CSP);
     }
     let body = if method == Method::HEAD {
         Body::empty()
@@ -140,7 +150,15 @@ pub(crate) async fn fallback(State(state): State<ApiState>, method: Method, uri:
             if err.kind() == std::io::ErrorKind::NotFound
                 || err.kind() == std::io::ErrorKind::IsADirectory =>
         {
-            serve_index(&root, &method).await
+            if looks_like_asset(uri.path()) {
+                json_error(
+                    StatusCode::NOT_FOUND,
+                    "not_found",
+                    "静的ファイルが見つかりません",
+                )
+            } else {
+                serve_index(&root, &method).await
+            }
         }
         Err(_) => ApiError::Internal.into_response(),
     }

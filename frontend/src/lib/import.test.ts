@@ -117,7 +117,34 @@ describe('toBase64', () => {
 		expect(toBase64(new TextEncoder().encode('hello,world').buffer)).toBe('aGVsbG8sd29ybGQ=');
 		expect(toBase64(new Uint8Array([0x00, 0xff, 0x10]).buffer)).toBe('AP8Q');
 	});
+
+	it('チャンク境界をまたぐ大きい入力でも全体の base64 と一致する', () => {
+		const bytes = new Uint8Array(3 * 0x2000 * 3 + 7);
+		for (let index = 0; index < bytes.length; index += 1) {
+			bytes[index] = (index * 31) % 256;
+		}
+		expect(toBase64(bytes.buffer)).toBe(referenceBase64(bytes));
+	});
 });
+
+const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+/** チャンク化しない素朴な base64 実装（テスト用の参照値）。 */
+function referenceBase64(bytes: Uint8Array): string {
+	let out = '';
+	for (let index = 0; index < bytes.length; index += 3) {
+		const b0 = bytes[index] ?? 0;
+		const b1 = bytes[index + 1] ?? 0;
+		const b2 = bytes[index + 2] ?? 0;
+		const triplet = (b0 << 16) | (b1 << 8) | b2;
+		const remaining = bytes.length - index;
+		out += BASE64_ALPHABET.charAt((triplet >> 18) & 63);
+		out += BASE64_ALPHABET.charAt((triplet >> 12) & 63);
+		out += remaining > 1 ? BASE64_ALPHABET.charAt((triplet >> 6) & 63) : '=';
+		out += remaining > 2 ? BASE64_ALPHABET.charAt(triplet & 63) : '=';
+	}
+	return out;
+}
 
 describe('表示・エラー詳細ヘルパー', () => {
 	it('種別・文字コード・候補状態を日本語で整形する', () => {

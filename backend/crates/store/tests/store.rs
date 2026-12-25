@@ -242,6 +242,34 @@ fn check_backup_rejects_invalid_files() -> Result<(), Box<dyn std::error::Error>
 }
 
 #[test]
+fn restore_rejects_open_database_and_keeps_it_intact() -> Result<(), Box<dyn std::error::Error>> {
+    let (dir, db_path) = temp_db()?;
+    let backup_path = dir.path().join("backup.db");
+    {
+        let db = Db::open(&db_path)?;
+        db.append_journal_audit(10, &update_entry())?;
+        db.backup_to(&backup_path)?;
+    }
+    let open = Db::open(&db_path)?;
+    open.append_journal_audit(10, &update_entry())?;
+    let error = restore_from(&backup_path, &db_path).expect_err("open database must be rejected");
+    assert!(matches!(error, StoreError::DatabaseInUse(_)));
+    assert_eq!(open.journal_audit(10)?.len(), 2);
+    drop(open);
+
+    restore_from(&backup_path, &db_path)?;
+    let restored = Db::open(&db_path)?;
+    assert_eq!(restored.journal_audit(10)?.len(), 1);
+    let leftovers: Vec<String> = fs::read_dir(dir.path())?
+        .filter_map(Result::ok)
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .filter(|name| name.contains(".restore."))
+        .collect();
+    assert!(leftovers.is_empty(), "temporary files left: {leftovers:?}");
+    Ok(())
+}
+
+#[test]
 fn restore_rejects_corrupt_and_same_path() -> Result<(), Box<dyn std::error::Error>> {
     let (dir, db_path) = temp_db()?;
     let db = Db::open(&db_path)?;

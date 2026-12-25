@@ -56,6 +56,13 @@ async fn static_site_serves_spa_and_keeps_api_protected() {
             == Some("no-cache"),
         "index must be no-cache"
     );
+    assert!(
+        headers
+            .get(header::CONTENT_SECURITY_POLICY)
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|value| value.contains("default-src 'self'")),
+        "index must carry CSP"
+    );
 
     // 静的アセット。
     let (status, headers, body) = call(&router, "GET", "/assets/app.js", None, None).await;
@@ -69,10 +76,18 @@ async fn static_site_serves_spa_and_keeps_api_protected() {
         "js content-type"
     );
 
-    // SPA の未知パスは index.html へフォールバック。
+    // SPA の未知パスは index.html へフォールバック（末尾スラッシュも同様）。
     let (status, _, body) = call(&router, "GET", "/dashboard/settings", None, None).await;
     assert_eq!(status, 200);
     assert_eq!(body, json!("<html>choai-spa</html>"));
+    let (status, _, body) = call(&router, "GET", "/dashboard/", None, None).await;
+    assert_eq!(status, 200);
+    assert_eq!(body, json!("<html>choai-spa</html>"));
+
+    // 拡張子付きの未知アセットは index.html ではなく 404。
+    let (status, _, body) = call(&router, "GET", "/assets/missing.js", None, None).await;
+    assert_eq!(status, 404);
+    assert_eq!(body["error"]["code"], json!("not_found"));
 
     // パストラバーサルは 400。
     for path in ["/a/../secret", "/..%2fsecret", "/%2e%2e/secret"] {

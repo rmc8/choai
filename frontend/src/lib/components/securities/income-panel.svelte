@@ -17,7 +17,6 @@
 	import { createSecuritiesIncome, deleteSecuritiesIncome } from '#lib/api/securities';
 	import type {
 		Currency,
-		IncomeKind,
 		SecuritiesAccount,
 		SecuritiesIncome,
 		SecuritiesInstrument,
@@ -73,7 +72,7 @@
 
 	function setKind(value: string): void {
 		const match = INCOME_KIND_OPTIONS.find((item) => item.value === value);
-		if (match !== undefined) draft.kind = match.value as IncomeKind;
+		if (match !== undefined) draft.kind = match.value;
 	}
 
 	function openCreate(): void {

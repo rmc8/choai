@@ -31,6 +31,8 @@ enum Storage {
 #[derive(Debug)]
 pub struct Db {
     conn: Mutex<Connection>,
+    /// 実行中を示す共有ロック（ファイル DB のみ）。復元時の排他ロックと競合する。
+    lock: Option<std::fs::File>,
 }
 
 impl Db {
@@ -42,8 +44,11 @@ impl Db {
     ///
     /// ファイルを開けない、`SQLite` の設定・マイグレーションに失敗した場合。
     pub fn open(path: &Path) -> Result<Self, StoreError> {
+        let lock = backup::lock_shared(path)?;
         let conn = Connection::open(path)?;
-        Self::from_connection(conn, Storage::File)
+        let mut db = Self::from_connection(conn, Storage::File)?;
+        db.lock = lock;
+        Ok(db)
     }
 
     /// インメモリ DB を開き、PRAGMA とマイグレーションを適用する（テスト用）。
@@ -64,6 +69,7 @@ impl Db {
         migrations::run(&mut conn)?;
         Ok(Self {
             conn: Mutex::new(conn),
+            lock: None,
         })
     }
 

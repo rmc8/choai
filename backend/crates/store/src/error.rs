@@ -24,6 +24,9 @@ pub enum StoreError {
     /// バックアップとして扱えない（壊れている・SQLite でない等）。
     #[error("invalid backup: {0}")]
     BackupInvalid(String),
+    /// データベースが他のプロセスで使用中（復元不可）。
+    #[error("database is in use: {0}")]
+    DatabaseInUse(PathBuf),
     /// このビルドが知らないスキーマ版のバックアップ。
     #[error("unsupported schema version: {0}")]
     UnsupportedSchemaVersion(u32),

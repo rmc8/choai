@@ -86,6 +86,25 @@ fn backup_restore_round_trip() {
         assert_eq!(accounts[0].code, "1111");
     }
 
+    // 使用中の DB への復元は排他ロックで拒否される。
+    {
+        let open = Db::open(&db_path).unwrap();
+        let blocked = run(&[
+            "restore",
+            "--db",
+            db_path.to_str().unwrap(),
+            "--backup",
+            backup_path.to_str().unwrap(),
+        ]);
+        assert_eq!(blocked.status.code(), Some(2));
+        assert!(
+            String::from_utf8_lossy(&blocked.stderr).contains("in use"),
+            "stderr: {}",
+            String::from_utf8_lossy(&blocked.stderr)
+        );
+        drop(open);
+    }
+
     // 不正なバックアップは失敗。
     let invalid_backup = dir.path().join("not-a-db.bin");
     std::fs::write(&invalid_backup, b"not a sqlite database").unwrap();

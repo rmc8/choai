@@ -193,20 +193,23 @@ export function buildCsvImportProfile(
 export function toBase64(bytes: ArrayBuffer): string {
 	const view = new Uint8Array(bytes);
 	if (view.length === 0) return '';
-	const chunkSize = 0x8000;
+	// 3 の倍数で区切ると、チャンクごとの base64 を連結した結果が全体の base64 と一致する
+	// （巨大な二進文字列を 1 本に結合しない）。
+	const chunkSize = 3 * 0x2000;
 	const parts: string[] = [];
 	for (let offset = 0; offset < view.length; offset += chunkSize) {
 		const slice = view.subarray(offset, Math.min(offset + chunkSize, view.length));
-		parts.push(String.fromCharCode(...slice));
+		parts.push(btoa(String.fromCharCode(...slice)));
 	}
-	return btoa(parts.join(''));
+	return parts.join('');
 }
 
 /** 422 `ApiError.details` から行エラー配列を安全に抽出する。 */
 export function extractImportRowErrors(details: unknown): ImportRowError[] {
 	if (!Array.isArray(details)) return [];
+	const items: readonly unknown[] = details;
 	const rows: ImportRowError[] = [];
-	for (const item of details) {
+	for (const item of items) {
 		if (typeof item !== 'object' || item === null) continue;
 		if (
 			'row_number' in item &&
