@@ -6,6 +6,7 @@
 	import BookOpenIcon from '@lucide/svelte/icons/book-open';
 	import ListTreeIcon from '@lucide/svelte/icons/list-tree';
 	import ChartColumnIcon from '@lucide/svelte/icons/chart-column';
+	import CalculatorIcon from '@lucide/svelte/icons/calculator';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 
 	const pathname = $derived(page.url.pathname);
@@ -83,8 +84,25 @@
 					</Sidebar.MenuItem>
 				</Sidebar.Menu>
 			</Sidebar.GroupContent>
-		</Sidebar.Group>
-		<Sidebar.Group class="mt-auto border-t border-sidebar-border pt-2">
+	</Sidebar.Group>
+	<Sidebar.Group>
+		<Sidebar.GroupLabel class="text-muted-foreground h-8 px-2 text-xs font-normal">税額</Sidebar.GroupLabel>
+		<Sidebar.GroupContent>
+			<Sidebar.Menu>
+				<Sidebar.MenuItem>
+					<Sidebar.MenuButton isActive={isActive('/tax')} tooltipContent="税額計算">
+						{#snippet child({ props })}
+							<a href="/tax" {...props}>
+								<CalculatorIcon />
+								<span>税額計算</span>
+							</a>
+						{/snippet}
+					</Sidebar.MenuButton>
+				</Sidebar.MenuItem>
+			</Sidebar.Menu>
+		</Sidebar.GroupContent>
+	</Sidebar.Group>
+	<Sidebar.Group class="mt-auto border-t border-sidebar-border pt-2">
 			<Sidebar.GroupContent>
 				<Sidebar.Menu>
 					<Sidebar.MenuItem>

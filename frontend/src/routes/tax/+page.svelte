@@ -1,0 +1,37 @@
+<script lang="ts">
+	import { untrack } from 'svelte';
+	import { goto } from '$app/navigation';
+	import PageHeader from '#lib/components/page-header.svelte';
+	import * as Tabs from '#lib/components/ui/tabs';
+	import IncomeCalculator from '#lib/components/tax/income-calculator.svelte';
+	import ForeignCreditCalculator from '#lib/components/tax/foreign-credit-calculator.svelte';
+	import type { TaxTab } from '#lib/tax';
+
+	let { data } = $props();
+
+	let tab = $state<TaxTab>(untrack(() => data.tab));
+
+	function changeTab(value: string | undefined): void {
+		if (value !== 'income' && value !== 'foreign') return;
+		tab = value;
+		void goto(`/tax?tab=${value}`, { replaceState: true });
+	}
+</script>
+
+<PageHeader
+	title="税額計算"
+	description="所得税・復興特別所得税と外国税額控除を計算します（入力・結果は保存しません）"
+/>
+
+<Tabs.Root bind:value={tab} onValueChange={changeTab}>
+	<Tabs.List>
+		<Tabs.Trigger value="income">所得税</Tabs.Trigger>
+		<Tabs.Trigger value="foreign">外国税額控除</Tabs.Trigger>
+	</Tabs.List>
+	<Tabs.Content value="income">
+		<IncomeCalculator initialYear={data.year} />
+	</Tabs.Content>
+	<Tabs.Content value="foreign">
+		<ForeignCreditCalculator initialYear={data.year} />
+	</Tabs.Content>
+</Tabs.Root>
