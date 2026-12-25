@@ -1,0 +1,155 @@
+//! `choai` の HTTP API（axum, `/v1`）。
+//!
+//! Bearer トークン認証、エラー封筒、会計年度・勘定科目・仕訳・監査ログ・決算書の
+//! エンドポイントを提供する。SPA 配信・TLS・バインド・トークン読み込みは `runtime` の責務。
+
+#![forbid(unsafe_code)]
+#![deny(missing_docs)]
+
+mod auth;
+pub mod dto;
+pub mod error;
+mod handlers;
+#[cfg(test)]
+mod tests;
+
+use std::sync::Arc;
+
+use axum::Router;
+use axum::extract::DefaultBodyLimit;
+use axum::routing::get;
+use choai_store::Db;
+use thiserror::Error;
+
+pub use error::ApiError;
+
+/// リクエスト本文の上限（1 MiB）。
+pub const BODY_LIMIT: usize = 1024 * 1024;
+
+/// API 設定のエラー。
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+#[non_exhaustive]
+pub enum ApiConfigError {
+    /// トークンのバイト長が 32〜256 の範囲外。
+    #[error("トークンは 32〜256 バイトにしてください: {0} バイト")]
+    InvalidTokenLength(usize),
+    /// トークンに空白または制御文字が含まれる。
+    #[error("トークンに空白または制御文字は使えません")]
+    InvalidTokenChar,
+}
+
+/// API 設定。トークンはデバッグ出力しない。
+#[derive(Clone, PartialEq, Eq)]
+pub struct ApiConfig {
+    token: String,
+}
+
+impl ApiConfig {
+    /// トークンを検証して設定を作る。
+    ///
+    /// # Errors
+    ///
+    /// トークンが 32〜256 バイトでない、または空白・制御文字を含むとき。
+    pub fn new(token: impl Into<String>) -> Result<Self, ApiConfigError> {
+        let token = token.into();
+        let len = token.len();
+        if !(32..=256).contains(&len) {
+            return Err(ApiConfigError::InvalidTokenLength(len));
+        }
+        if token
+            .chars()
+            .any(|ch| ch.is_whitespace() || ch.is_control())
+        {
+            return Err(ApiConfigError::InvalidTokenChar);
+        }
+        Ok(Self { token })
+    }
+
+    pub(crate) fn token(&self) -> &str {
+        &self.token
+    }
+}
+
+impl std::fmt::Debug for ApiConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ApiConfig")
+            .field("token", &"<redacted>")
+            .finish()
+    }
+}
+
+/// ハンドラが共有する状態。
+#[derive(Debug, Clone)]
+pub struct ApiState {
+    /// データベース接続。
+    pub db: Arc<Db>,
+    /// API 設定。
+    pub config: Arc<ApiConfig>,
+}
+
+impl ApiState {
+    /// 状態を作る。
+    #[must_use]
+    pub fn new(db: Arc<Db>, config: ApiConfig) -> Self {
+        Self {
+            db,
+            config: Arc::new(config),
+        }
+    }
+}
+
+/// ルーターを構築する。`/healthz` 以外のすべてのパスが Bearer 認証の対象。
+pub fn router(state: ApiState) -> Router {
+    Router::new()
+        .route("/healthz", get(handlers::healthz))
+        .route(
+            "/v1/fiscal-years",
+            get(handlers::list_fiscal_years).post(handlers::create_fiscal_year),
+        )
+        .route(
+            "/v1/fiscal-years/{year}",
+            get(handlers::get_fiscal_year).patch(handlers::update_fiscal_year),
+        )
+        .route(
+            "/v1/accounts",
+            get(handlers::list_accounts).post(handlers::create_account),
+        )
+        .route(
+            "/v1/accounts/{code}",
+            get(handlers::get_account)
+                .patch(handlers::update_account)
+                .delete(handlers::delete_account),
+        )
+        .route(
+            "/v1/journals",
+            get(handlers::list_journals).post(handlers::create_journal),
+        )
+        .route(
+            "/v1/journals/{id}",
+            get(handlers::get_journal)
+                .patch(handlers::update_journal)
+                .delete(handlers::delete_journal),
+        )
+        .route("/v1/journals/{id}/audit", get(handlers::journal_audit))
+        .route("/v1/reports/trial-balance", get(handlers::trial_balance))
+        .route("/v1/reports/pl", get(handlers::profit_and_loss))
+        .route("/v1/reports/bs", get(handlers::balance_sheet))
+        .route("/v1/reports/general-ledger", get(handlers::general_ledger))
+        .route("/v1/reports/journal-book", get(handlers::journal_book))
+        .fallback(handlers::fallback)
+        .layer(DefaultBodyLimit::max(BODY_LIMIT))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            auth::require_bearer,
+        ))
+        .with_state(state)
+}
+
+/// 構築済みルーターを `listener` で配信する。終了まで戻らない。
+///
+/// # Errors
+///
+/// サーバーの起動・実行に失敗したとき。
+pub async fn serve(listener: tokio::net::TcpListener, state: ApiState) -> std::io::Result<()> {
+    axum::serve(listener, router(state)).await
+}

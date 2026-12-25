@@ -1,0 +1,138 @@
+//! API のエラー型とエラー封筒。
+
+use axum::Json;
+use axum::http::{StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use choai_core::LedgerError;
+use choai_store::StoreError;
+
+use crate::dto::{ErrorBody, ErrorEnvelope};
+
+/// API ハンドラのエラー。HTTP ステータスと封筒のコードに写像する。
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ApiError {
+    /// 不正なリクエスト（JSON・パス・クエリ・日付形式など）。400。
+    BadRequest(String),
+    /// 認証なし・不正トークン。401。
+    Unauthorized,
+    /// リソースが存在しない。404。
+    NotFound(String),
+    /// 状態の競合（既存・使用中・締め切られた年度・重複ハッシュ）。409。
+    Conflict(String),
+    /// ドメインの検証エラー（貸借不一致・科目コード等）。422。
+    Validation(String),
+    /// 予期しない内部エラー。500（詳細は返さない）。
+    Internal,
+}
+
+impl ApiError {
+    const fn status_code(&self) -> StatusCode {
+        match self {
+            Self::BadRequest(_) => StatusCode::BAD_REQUEST,
+            Self::Unauthorized => StatusCode::UNAUTHORIZED,
+            Self::NotFound(_) => StatusCode::NOT_FOUND,
+            Self::Conflict(_) => StatusCode::CONFLICT,
+            Self::Validation(_) => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,
+        }
+    }
+
+    const fn code(&self) -> &'static str {
+        match self {
+            Self::BadRequest(_) => "invalid_request",
+            Self::Unauthorized => "unauthorized",
+            Self::NotFound(_) => "not_found",
+            Self::Conflict(_) => "conflict",
+            Self::Validation(_) => "validation_error",
+            Self::Internal => "internal_error",
+        }
+    }
+
+    fn message(&self) -> String {
+        match self {
+            Self::BadRequest(message)
+            | Self::NotFound(message)
+            | Self::Conflict(message)
+            | Self::Validation(message) => message.clone(),
+            Self::Unauthorized => "認証が必要です".to_owned(),
+            Self::Internal => "内部エラーが発生しました".to_owned(),
+        }
+    }
+}
+
+impl std::fmt::Display for ApiError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {}", self.code(), self.message())
+    }
+}
+
+impl std::error::Error for ApiError {}
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        let status = self.status_code();
+        let envelope = ErrorEnvelope {
+            error: ErrorBody {
+                code: self.code(),
+                message: self.message(),
+                details: None,
+            },
+        };
+        let mut response = (status, Json(envelope)).into_response();
+        if matches!(self, Self::Unauthorized) {
+            response.headers_mut().insert(
+                header::WWW_AUTHENTICATE,
+                header::HeaderValue::from_static("Bearer"),
+            );
+        }
+        response
+    }
+}
+
+impl From<LedgerError> for ApiError {
+    fn from(value: LedgerError) -> Self {
+        match value {
+            LedgerError::AccountNotFound(code) => {
+                Self::NotFound(format!("勘定科目が見つかりません: {code}"))
+            }
+            LedgerError::DuplicateAccountCode(code) => {
+                Self::Conflict(format!("勘定科目コードが重複しています: {code}"))
+            }
+            other => Self::Validation(other.to_string()),
+        }
+    }
+}
+
+impl From<StoreError> for ApiError {
+    fn from(value: StoreError) -> Self {
+        match value {
+            StoreError::FiscalYearNotFound(year) => {
+                Self::NotFound(format!("会計年度が見つかりません: {year}"))
+            }
+            StoreError::AccountNotFound(code) => {
+                Self::NotFound(format!("勘定科目が見つかりません: {code}"))
+            }
+            StoreError::JournalNotFound(id) => {
+                Self::NotFound(format!("仕訳が見つかりません: {id}"))
+            }
+            StoreError::FiscalYearAlreadyExists(year) => {
+                Self::Conflict(format!("会計年度は既に存在します: {year}"))
+            }
+            StoreError::FiscalYearClosed(year) => {
+                Self::Conflict(format!("会計年度は締め切られています: {year}"))
+            }
+            StoreError::AccountAlreadyExists(code) => {
+                Self::Conflict(format!("勘定科目は既に存在します: {code}"))
+            }
+            StoreError::AccountInUse(code) => {
+                Self::Conflict(format!("勘定科目は使用中です: {code}"))
+            }
+            StoreError::DuplicateContentHash(hash) => {
+                Self::Conflict(format!("同じ content_hash の仕訳が既に存在します: {hash}"))
+            }
+            StoreError::Ledger(error) => Self::from(error),
+            _ => Self::Internal,
+        }
+    }
+}
