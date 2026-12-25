@@ -19,7 +19,7 @@ import {
 
 describe('formatMinorUnits', () => {
 	it('JPY は 3 桁区切り＋円、USD は 2 桁小数＋USD', () => {
-		expect(formatMinorUnits(123456, 'JPY')).toBe('123,456 円');
+		expect(formatMinorUnits(123456, 'JPY')).toBe('123,456円');
 		expect(formatMinorUnits(12345, 'USD')).toBe('123.45 USD');
 		expect(formatMinorUnits(5, 'USD')).toBe('0.05 USD');
 		expect(formatMinorUnits(-12345, 'USD')).toBe('-123.45 USD');

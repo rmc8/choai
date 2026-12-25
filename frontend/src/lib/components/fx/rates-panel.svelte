@@ -81,7 +81,7 @@
 		event.preventDefault();
 		if (importPending) return;
 		if (importFile === null) {
-			importError = 'CSV ファイルを選択してください';
+			importError = 'CSVファイルを選択してください';
 			return;
 		}
 		importPending = true;
@@ -97,7 +97,7 @@
 				...(verified === '' ? {} : { verified_on: verified })
 			});
 			toast.success(
-				`CSV を取り込みました（新規 ${summary.inserted} 件・変更なし ${summary.unchanged} 件）`
+				`CSVを取り込みました（新規${summary.inserted}件・変更なし${summary.unchanged}件）`
 			);
 			importOpen = false;
 			await invalidateAll();
@@ -159,10 +159,10 @@
 	<Card.Header class="flex flex-row flex-wrap items-center justify-between gap-4">
 		<div class="flex flex-col gap-1">
 			<Card.Title class="font-serif text-lg font-semibold">為替レート一覧</Card.Title>
-			<Card.Description>登録済みの USD / JPY レート（保存順）</Card.Description>
+			<Card.Description>登録済みのUSD / JPYレート（保存順）</Card.Description>
 		</div>
 		<div class="flex flex-wrap gap-2">
-			<Button variant="outline" onclick={openImport}>CSV 取込</Button>
+			<Button variant="outline" onclick={openImport}>CSV取込</Button>
 			<Button onclick={openCreate}>レートを登録</Button>
 		</div>
 	</Card.Header>
@@ -215,7 +215,7 @@
 	<Dialog.Content>
 		<Dialog.Header>
 			<Dialog.Title>為替レートを登録</Dialog.Title>
-			<Dialog.Description>USD / JPY のみ対応。1 USD = 分子 / 分母 JPY で登録します。</Dialog.Description>
+			<Dialog.Description>USD / JPYのみ対応。1 USD = 分子 / 分母 JPYで登録します。</Dialog.Description>
 		</Dialog.Header>
 		<form onsubmit={submitCreate} class="flex flex-col gap-4">
 			<Field.FieldGroup>
@@ -326,7 +326,7 @@
 <Dialog.Root bind:open={importOpen}>
 	<Dialog.Content>
 		<Dialog.Header>
-			<Dialog.Title>為替レート CSV 取込</Dialog.Title>
+			<Dialog.Title>為替レートCSV取込</Dialog.Title>
 			<Dialog.Description>
 				UTF-8・ヘッダ固定（date,base,quote,kind,numerator,denominator）。全行成功または全ロールバックで登録します。
 			</Dialog.Description>
@@ -367,7 +367,7 @@
 						<Input id="fx-import-verified-on" type="date" bind:value={importVerifiedOn} />
 					</Field.Field>
 					<Field.Field class="sm:col-span-2">
-						<Field.FieldLabel for="fx-import-file">CSV ファイル</Field.FieldLabel>
+						<Field.FieldLabel for="fx-import-file">CSVファイル</Field.FieldLabel>
 						<input
 							id="fx-import-file"
 							type="file"

@@ -58,7 +58,7 @@
 		lossError = null;
 		try {
 			await putLossCarryover(built.year, built.input);
-			toast.success(`譲渡損失の繰越（${built.year} 年分）を登録しました`);
+			toast.success(`譲渡損失の繰越（${built.year}年分）を登録しました`);
 			lossDraft = defaultLossCarryoverDraft();
 			await invalidateAll();
 		} catch (cause) {
@@ -80,7 +80,7 @@
 		foreignError = null;
 		try {
 			await putForeignTaxCarryover(built.year, built.input);
-			toast.success(`外国税額控除の繰越（${built.year} 年分）を登録しました`);
+			toast.success(`外国税額控除の繰越（${built.year}年分）を登録しました`);
 			foreignDraft = defaultForeignTaxCarryoverDraft();
 			await invalidateAll();
 		} catch (cause) {
@@ -98,10 +98,10 @@
 		try {
 			if (target.kind === 'loss') {
 				await deleteLossCarryover(target.year);
-				toast.success(`譲渡損失の繰越（${target.year} 年分）を削除しました`);
+				toast.success(`譲渡損失の繰越（${target.year}年分）を削除しました`);
 			} else {
 				await deleteForeignTaxCarryover(target.year);
-				toast.success(`外国税額控除の繰越（${target.year} 年分）を削除しました`);
+				toast.success(`外国税額控除の繰越（${target.year}年分）を削除しました`);
 			}
 			deleteTarget = null;
 			await invalidateAll();
@@ -123,8 +123,7 @@
 		<Card.Header>
 			<Card.Title>譲渡損失の繰越</Card.Title>
 			<Card.Description>
-				前年以前 3
-				年内に生じた上場株式等の譲渡損失の未控除残高を年分ごとに登録します。同じ年は上書きされます。
+				前年以前3年内に生じた上場株式等の譲渡損失の未控除残高を年分ごとに登録します。同じ年は上書きされます。
 			</Card.Description>
 		</Card.Header>
 		<Card.Content class="flex flex-col gap-6">
@@ -182,8 +181,8 @@
 					<Table.Body>
 						{#each lossCarryovers as loss (loss.year)}
 							<Table.Row>
-								<Table.Cell class="font-mono tabular-nums">{loss.year} 年分</Table.Cell>
-								<Table.Cell class="text-right tabular-nums">{formatYen(loss.amount)} 円</Table.Cell>
+								<Table.Cell class="font-mono tabular-nums">{loss.year}年分</Table.Cell>
+								<Table.Cell class="text-right tabular-nums">{formatYen(loss.amount)}円</Table.Cell>
 								<Table.Cell class="text-right">
 									<Button
 										variant="ghost"
@@ -288,7 +287,7 @@
 				<Empty>
 					<EmptyHeader>
 						<EmptyTitle>外国税額控除の繰越がありません</EmptyTitle>
-						<EmptyDescription>年と 4 つの金額を入力して登録します。</EmptyDescription>
+						<EmptyDescription>年と4つの金額を入力して登録します。</EmptyDescription>
 					</EmptyHeader>
 				</Empty>
 			{:else}
@@ -306,18 +305,18 @@
 					<Table.Body>
 						{#each foreignTaxCarryovers as carryover (carryover.year)}
 							<Table.Row>
-								<Table.Cell class="font-mono tabular-nums">{carryover.year} 年分</Table.Cell>
+								<Table.Cell class="font-mono tabular-nums">{carryover.year}年分</Table.Cell>
 								<Table.Cell class="text-right tabular-nums">
-									{formatYen(carryover.excess)} 円
+									{formatYen(carryover.excess)}円
 								</Table.Cell>
 								<Table.Cell class="text-right tabular-nums">
-									{formatYen(carryover.income_margin)} 円
+									{formatYen(carryover.income_margin)}円
 								</Table.Cell>
 								<Table.Cell class="text-right tabular-nums">
-									{formatYen(carryover.prefectural_margin)} 円
+									{formatYen(carryover.prefectural_margin)}円
 								</Table.Cell>
 								<Table.Cell class="text-right tabular-nums">
-									{formatYen(carryover.municipal_margin)} 円
+									{formatYen(carryover.municipal_margin)}円
 								</Table.Cell>
 								<Table.Cell class="text-right">
 									<Button
@@ -348,7 +347,7 @@
 				{deleteTarget?.kind === 'foreign' ? '外国税額控除の繰越を削除' : '譲渡損失の繰越を削除'}
 			</AlertDialog.Title>
 			<AlertDialog.Description>
-				{deleteTarget?.year} 年分を削除します。
+				{deleteTarget?.year}年分を削除します。
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		{#if deleteError !== null}

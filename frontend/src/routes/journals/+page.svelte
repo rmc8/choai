@@ -37,7 +37,7 @@
 		deleteError = null;
 		try {
 			await deleteJournal(deleteTarget.id, deleteReason);
-			toast.success(`仕訳 #${deleteTarget.id} を削除しました`);
+			toast.success(`仕訳#${deleteTarget.id}を削除しました`);
 			deleteTarget = null;
 			deleteReason = '';
 			await invalidateAll();
@@ -69,7 +69,7 @@
 				value={data.selectedYear === null ? undefined : String(data.selectedYear)}
 				items={data.years.map((fiscalYear) => ({
 					value: String(fiscalYear.year),
-					label: `${fiscalYear.year} 年分`
+					label: `${fiscalYear.year}年分`
 				}))}
 				onValueChange={changeYear}
 			>
@@ -79,7 +79,7 @@
 				<Select.Content>
 					<Select.Group>
 						{#each data.years as fiscalYear (fiscalYear.year)}
-							<Select.Item value={String(fiscalYear.year)} label={`${fiscalYear.year} 年分`} />
+							<Select.Item value={String(fiscalYear.year)} label={`${fiscalYear.year}年分`} />
 						{/each}
 					</Select.Group>
 				</Select.Content>
@@ -100,7 +100,7 @@
 	<Card.Header>
 		<Card.Title class="flex items-center gap-2">
 			{#if data.selectedYear !== null}
-				{data.selectedYear} 年分の仕訳
+				{data.selectedYear}年分の仕訳
 				{#if data.selectedStatus === 'closed'}
 					<span class="text-muted-foreground inline-flex items-center gap-2 text-sm font-normal">
 						<span class="bg-muted-foreground/50 size-1.5 rounded-full"></span>
@@ -125,7 +125,7 @@
 			<Empty>
 				<EmptyHeader>
 					<EmptyTitle>仕訳がありません</EmptyTitle>
-					<EmptyDescription>{data.selectedYear} 年分の仕訳はまだありません。</EmptyDescription>
+					<EmptyDescription>{data.selectedYear}年分の仕訳はまだありません。</EmptyDescription>
 				</EmptyHeader>
 			</Empty>
 		{:else}
@@ -205,7 +205,7 @@
 		<AlertDialog.Header>
 			<AlertDialog.Title>仕訳を削除</AlertDialog.Title>
 			<AlertDialog.Description>
-				{deleteTarget?.date} {deleteTarget?.description} を削除します。削除は監査ログに記録されます。
+				{deleteTarget?.date} {deleteTarget?.description}を削除します。削除は監査ログに記録されます。
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<Field.FieldGroup>

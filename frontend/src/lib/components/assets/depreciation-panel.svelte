@@ -39,7 +39,7 @@
 	const yearItems = $derived(
 		fiscalYears.map((fy) => ({
 			value: String(fy.year),
-			label: `${fy.year} 年度（${fy.status === 'open' ? '入力可' : '締め切り済み'}）`
+			label: `${fy.year}年度（${fy.status === 'open' ? '入力可' : '締め切り済み'}）`
 		}))
 	);
 
@@ -59,7 +59,7 @@
 			const result = await postDepreciation(selectedYear);
 			summary = result;
 			toast.success(
-				`記帳 ${result.posted.length} 件・スキップ ${result.skipped} 件（合計 ${formatYen(result.total_depreciation)} 円）`
+				`記帳${result.posted.length}件・スキップ${result.skipped}件（合計${formatYen(result.total_depreciation)}円）`
 			);
 			await invalidateAll();
 		} catch (cause) {
@@ -124,15 +124,15 @@
 				<dl class="grid grid-cols-3 gap-x-6 gap-y-3 border-t pt-4">
 					<div class="flex flex-col gap-1">
 						<dt class="text-muted-foreground text-xs">新規記帳</dt>
-						<dd class="text-sm tabular-nums">{summary.posted.length} 件</dd>
+						<dd class="text-sm tabular-nums">{summary.posted.length}件</dd>
 					</div>
 					<div class="flex flex-col gap-1">
 						<dt class="text-muted-foreground text-xs">スキップ</dt>
-						<dd class="text-sm tabular-nums">{summary.skipped} 件</dd>
+						<dd class="text-sm tabular-nums">{summary.skipped}件</dd>
 					</div>
 					<div class="flex flex-col gap-1">
 						<dt class="text-muted-foreground text-xs">合計償却費</dt>
-						<dd class="text-sm tabular-nums">{formatYen(summary.total_depreciation)} 円</dd>
+						<dd class="text-sm tabular-nums">{formatYen(summary.total_depreciation)}円</dd>
 					</div>
 				</dl>
 			{/if}
@@ -142,7 +142,7 @@
 	<Card.Root class="min-w-0">
 		<Card.Header>
 			<Card.Title class="font-serif text-lg font-semibold">
-				{selectedYear === null ? '記帳済み償却費' : `${selectedYear} 年度 記帳済み償却費`}
+				{selectedYear === null ? '記帳済み償却費' : `${selectedYear}年度 記帳済み償却費`}
 			</Card.Title>
 			<Card.Description>仕訳として記帳済みの減価償却費一覧</Card.Description>
 		</Card.Header>
@@ -158,7 +158,7 @@
 				<Table.Root>
 					<Table.Header>
 						<Table.Row>
-							<Table.Head class="text-right">資産 ID</Table.Head>
+							<Table.Head class="text-right">資産ID</Table.Head>
 							<Table.Head>資産名</Table.Head>
 							<Table.Head class="text-right">期首帳簿価額</Table.Head>
 							<Table.Head class="text-right">償却費</Table.Head>

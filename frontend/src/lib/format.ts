@@ -44,10 +44,10 @@ export function formatAccountCategory(category: AccountCategory): string {
 export const TAX_CATEGORIES: readonly { value: TaxCategory; label: string }[] = [
 	{ value: 'out_of_scope', label: '対象外' },
 	{ value: 'exempt', label: '非課税' },
-	{ value: 'taxable_sale_10', label: '課税売上 10%' },
-	{ value: 'taxable_sale_8', label: '課税売上 8%' },
-	{ value: 'taxable_purchase_10', label: '課税仕入 10%' },
-	{ value: 'taxable_purchase_8', label: '課税仕入 8%' }
+	{ value: 'taxable_sale_10', label: '課税売上10%' },
+	{ value: 'taxable_sale_8', label: '課税売上8%' },
+	{ value: 'taxable_purchase_10', label: '課税仕入10%' },
+	{ value: 'taxable_purchase_8', label: '課税仕入8%' }
 ];
 
 export function formatTaxCategory(category: TaxCategory): string {

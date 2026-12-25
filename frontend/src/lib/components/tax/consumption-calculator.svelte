@@ -100,8 +100,8 @@
 		result === null
 			? []
 			: [
-					{ label: '課税標準額（標準 10%）', value: result.standard_taxable_base },
-					{ label: '課税標準額（軽減 8%）', value: result.reduced_taxable_base },
+					{ label: '課税標準額（標準10%）', value: result.standard_taxable_base },
+					{ label: '課税標準額（軽減8%）', value: result.reduced_taxable_base },
 					{ label: '売上に係る国税消費税額', value: result.output_national_tax },
 					{ label: '控除対象仕入税額（国税分）', value: result.input_credit_national_tax },
 					{ label: '差引国税消費税額', value: result.national_tax_due },
@@ -189,7 +189,7 @@
 								</Select.Root>
 							</Field.Field>
 							<Field.Field>
-								<Field.FieldLabel for="simplified-{index}-std">標準 10% 売上</Field.FieldLabel>
+								<Field.FieldLabel for="simplified-{index}-std">標準10%売上</Field.FieldLabel>
 								<Input
 									id="simplified-{index}-std"
 									inputmode="numeric"
@@ -199,7 +199,7 @@
 								/>
 							</Field.Field>
 							<Field.Field>
-								<Field.FieldLabel for="simplified-{index}-red">軽減 8% 売上</Field.FieldLabel>
+								<Field.FieldLabel for="simplified-{index}-red">軽減8%売上</Field.FieldLabel>
 								<Input
 									id="simplified-{index}-red"
 									inputmode="numeric"
@@ -224,7 +224,7 @@
 				<Field.FieldGroup>
 					<div class="grid gap-4 sm:grid-cols-2">
 						<Field.Field>
-							<Field.FieldLabel for="consumption-std-sales">標準税率10% 税込売上</Field.FieldLabel>
+							<Field.FieldLabel for="consumption-std-sales">標準税率10%税込売上</Field.FieldLabel>
 							<Input
 								id="consumption-std-sales"
 								inputmode="numeric"
@@ -234,7 +234,7 @@
 							/>
 						</Field.Field>
 						<Field.Field>
-							<Field.FieldLabel for="consumption-red-sales">軽減税率8% 税込売上</Field.FieldLabel>
+							<Field.FieldLabel for="consumption-red-sales">軽減税率8%税込売上</Field.FieldLabel>
 							<Input
 								id="consumption-red-sales"
 								inputmode="numeric"
@@ -245,7 +245,7 @@
 						</Field.Field>
 						{#if method === 'standard'}
 							<Field.Field>
-								<Field.FieldLabel for="consumption-std-purchases">標準税率10% 税込仕入</Field.FieldLabel>
+								<Field.FieldLabel for="consumption-std-purchases">標準税率10%税込仕入</Field.FieldLabel>
 								<Input
 									id="consumption-std-purchases"
 									inputmode="numeric"
@@ -255,7 +255,7 @@
 								/>
 							</Field.Field>
 							<Field.Field>
-								<Field.FieldLabel for="consumption-red-purchases">軽減税率8% 税込仕入</Field.FieldLabel>
+								<Field.FieldLabel for="consumption-red-purchases">軽減税率8%税込仕入</Field.FieldLabel>
 								<Input
 									id="consumption-red-purchases"
 									inputmode="numeric"
@@ -316,7 +316,7 @@
 	<Card.Root class="min-w-0">
 		<Card.Header>
 			<Card.Title class="font-serif text-lg font-semibold">
-				{result.tax_year} 年分 消費税の計算結果
+				{result.tax_year}年分 消費税の計算結果
 			</Card.Title>
 			<Card.Description>国税・地方消費税の合計（入力・結果は保存していません）</Card.Description>
 		</Card.Header>

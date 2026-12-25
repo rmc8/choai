@@ -99,10 +99,10 @@
 		result === null
 			? []
 			: [
-					{ label: '当年分の控除額', value: `${formatYen(currentCredit)} 円` },
-					{ label: '繰越分の控除額', value: `${formatYen(carriedCredit)} 円` },
-					{ label: '控除限度額（所得税）', value: `${formatYen(result.income_tax_limit)} 円` },
-					{ label: '控除限度額（地方税計）', value: `${formatYen(result.local_tax_limit)} 円` }
+					{ label: '当年分の控除額', value: `${formatYen(currentCredit)}円` },
+					{ label: '繰越分の控除額', value: `${formatYen(carriedCredit)}円` },
+					{ label: '控除限度額（所得税）', value: `${formatYen(result.income_tax_limit)}円` },
+					{ label: '控除限度額（地方税計）', value: `${formatYen(result.local_tax_limit)}円` }
 				]
 	);
 </script>
@@ -220,7 +220,7 @@
 
 			<section class="flex flex-col gap-4">
 				<div class="flex items-center justify-between">
-					<h2 class="text-sm font-medium">前年以前 3 年内の繰越残高</h2>
+					<h2 class="text-sm font-medium">前年以前3年内の繰越残高</h2>
 					<Button type="button" variant="outline" size="sm" onclick={addCarryover}>
 						<PlusIcon data-icon="inline-start" />
 						繰越を追加
@@ -290,7 +290,7 @@
 									type="button"
 									variant="outline"
 									size="icon"
-									aria-label="繰越 {index + 1} 行目を削除"
+									aria-label="繰越{index + 1}行目を削除"
 									onclick={() => removeCarryover(index)}
 								>
 									<Trash2Icon data-icon="inline-start" />

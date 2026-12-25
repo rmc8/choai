@@ -108,7 +108,7 @@ export function defaultConvertFxDraft(): ConvertFxDraft {
 
 /** フォーム下書きを `POST /v1/fx/convert` のペイロードへ変換する（業務検証はサーバー）。 */
 export function buildConvertFxRequest(draft: ConvertFxDraft): BuildResult<ConvertFxRequest> {
-	const amount = parseIntegerField('金額（USD セント）', draft.amount_minor);
+	const amount = parseIntegerField('金額（USDセント）', draft.amount_minor);
 	if (!amount.ok) return amount;
 	return {
 		ok: true,

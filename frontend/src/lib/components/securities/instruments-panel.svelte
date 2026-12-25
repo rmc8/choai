@@ -69,7 +69,7 @@
 		createError = null;
 		try {
 			const created = await createSecuritiesInstrument(built.input);
-			toast.success(`銘柄 ${created.symbol} を作成しました`);
+			toast.success(`銘柄${created.symbol}を作成しました`);
 			createOpen = false;
 			await invalidateAll();
 		} catch (cause) {
@@ -85,7 +85,7 @@
 		deleteError = null;
 		try {
 			await deleteSecuritiesInstrument(deleteTarget.id);
-			toast.success(`銘柄 ${deleteTarget.symbol} を削除しました`);
+			toast.success(`銘柄${deleteTarget.symbol}を削除しました`);
 			deleteTarget = null;
 			await invalidateAll();
 		} catch (cause) {
@@ -109,7 +109,7 @@
 			<Empty>
 				<EmptyHeader>
 					<EmptyTitle>銘柄がありません</EmptyTitle>
-					<EmptyDescription>銘柄を登録すると取引・収益・RSU を記録できます。</EmptyDescription>
+					<EmptyDescription>銘柄を登録すると取引・収益・RSUを記録できます。</EmptyDescription>
 				</EmptyHeader>
 			</Empty>
 		{:else}
@@ -251,7 +251,7 @@
 			<AlertDialog.Title>銘柄を削除</AlertDialog.Title>
 			<AlertDialog.Description>
 				{deleteTarget?.symbol}
-				{deleteTarget?.name} を削除します。取引・収益が登録済みの銘柄は削除できません。
+				{deleteTarget?.name}を削除します。取引・収益が登録済みの銘柄は削除できません。
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		{#if deleteError !== null}

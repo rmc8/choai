@@ -82,7 +82,7 @@
 		createError = null;
 		try {
 			const created = await createRsuVest(built.input);
-			toast.success(`RSU 受給 #${created.id} を作成しました`);
+			toast.success(`RSU受給#${created.id}を作成しました`);
 			createOpen = false;
 			await invalidateAll();
 		} catch (cause) {
@@ -98,7 +98,7 @@
 		deleteError = null;
 		try {
 			await deleteRsuVest(deleteTarget.id);
-			toast.success(`RSU 受給 #${deleteTarget.id} を削除しました`);
+			toast.success(`RSU受給#${deleteTarget.id}を削除しました`);
 			deleteTarget = null;
 			await invalidateAll();
 		} catch (cause) {
@@ -112,12 +112,12 @@
 <Card.Root>
 	<Card.Header class="flex flex-row flex-wrap items-center justify-between gap-4">
 		<div class="flex flex-col gap-1">
-			<Card.Title>RSU 受給</Card.Title>
+			<Card.Title>RSU受給</Card.Title>
 			<Card.Description>
 				権利確定日の時価総額を給与算入額（円）と取得費（円）に分けて記録します。
 			</Card.Description>
 		</div>
-		<Button onclick={openCreate} disabled={!canCreate}>RSU を作成</Button>
+		<Button onclick={openCreate} disabled={!canCreate}>RSUを作成</Button>
 	</Card.Header>
 	<Card.Content>
 		{#if !canCreate}
@@ -126,8 +126,8 @@
 		{#if rsuVests.length === 0}
 			<Empty>
 				<EmptyHeader>
-					<EmptyTitle>RSU 受給がありません</EmptyTitle>
-					<EmptyDescription>口座と銘柄を作成すると RSU 受給を記録できます。</EmptyDescription>
+					<EmptyTitle>RSU受給がありません</EmptyTitle>
+					<EmptyDescription>口座と銘柄を作成するとRSU受給を記録できます。</EmptyDescription>
 				</EmptyHeader>
 			</Empty>
 		{:else}
@@ -159,10 +159,10 @@
 								{formatMinorUnits(vest.gross_amount, currencyOf(vest.instrument_id))}
 							</Table.Cell>
 							<Table.Cell class="text-right tabular-nums">
-								{formatYen(vest.yen_amount)} 円
+								{formatYen(vest.yen_amount)}円
 							</Table.Cell>
 							<Table.Cell class="text-right tabular-nums">
-								{formatYen(vest.yen_cost_amount)} 円
+								{formatYen(vest.yen_cost_amount)}円
 							</Table.Cell>
 							<Table.Cell class="text-right">
 								<Button
@@ -188,7 +188,7 @@
 <Dialog.Root bind:open={createOpen}>
 	<Dialog.Content class="max-h-[90svh] overflow-y-auto sm:max-w-xl">
 		<Dialog.Header>
-			<Dialog.Title>RSU 受給を作成</Dialog.Title>
+			<Dialog.Title>RSU受給を作成</Dialog.Title>
 			<Dialog.Description>
 				権利確定日・株数・時価総額を入力します。外貨は給与算入額用と取得費用用の円換算レートも入力します。
 			</Dialog.Description>
@@ -264,7 +264,7 @@
 					</Field.Field>
 					<Field.Field>
 						<Field.FieldLabel for="securities-rsu-fair-value"
-							>時価（1 株当たり・任意）</Field.FieldLabel
+							>時価（1株当たり・任意）</Field.FieldLabel
 						>
 						<Input
 							id="securities-rsu-fair-value"
@@ -338,9 +338,9 @@
 >
 	<AlertDialog.Content>
 		<AlertDialog.Header>
-			<AlertDialog.Title>RSU 受給を削除</AlertDialog.Title>
+			<AlertDialog.Title>RSU受給を削除</AlertDialog.Title>
 			<AlertDialog.Description>
-				RSU 受給 #{deleteTarget?.id}（{deleteTarget?.vested_on}）を削除します。
+				RSU受給#{deleteTarget?.id}（{deleteTarget?.vested_on}）を削除します。
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		{#if deleteError !== null}

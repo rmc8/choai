@@ -93,7 +93,7 @@
 		createError = null;
 		try {
 			const created = await createSecuritiesIncome(built.input);
-			toast.success(`収益 #${created.id} を作成しました`);
+			toast.success(`収益#${created.id}を作成しました`);
 			createOpen = false;
 			await invalidateAll();
 		} catch (cause) {
@@ -109,7 +109,7 @@
 		deleteError = null;
 		try {
 			await deleteSecuritiesIncome(deleteTarget.id);
-			toast.success(`収益 #${deleteTarget.id} を削除しました`);
+			toast.success(`収益#${deleteTarget.id}を削除しました`);
 			deleteTarget = null;
 			await invalidateAll();
 		} catch (cause) {
@@ -174,10 +174,10 @@
 								{formatMinorUnits(item.foreign_tax, currencyOf(item.instrument_id))}
 							</Table.Cell>
 							<Table.Cell class="text-right tabular-nums">
-								{formatYen(item.withholding_tax)} 円
+								{formatYen(item.withholding_tax)}円
 							</Table.Cell>
 							<Table.Cell class="text-right tabular-nums">
-								{formatYen(item.yen_gross_amount)} 円
+								{formatYen(item.yen_gross_amount)}円
 							</Table.Cell>
 							<Table.Cell class="text-right">
 								<Button
@@ -362,7 +362,7 @@
 		<AlertDialog.Header>
 			<AlertDialog.Title>収益を削除</AlertDialog.Title>
 			<AlertDialog.Description>
-				収益 #{deleteTarget?.id}（{deleteTarget?.paid_on}）を削除します。
+				収益#{deleteTarget?.id}（{deleteTarget?.paid_on}）を削除します。
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		{#if deleteError !== null}

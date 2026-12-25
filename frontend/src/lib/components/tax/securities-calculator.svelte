@@ -130,11 +130,11 @@
 		result === null
 			? []
 			: [
-					{ label: '課税標準', value: `${formatYen(result.taxable_base)} 円` },
-					{ label: '所得税', value: `${formatYen(result.income_tax)} 円` },
-					{ label: '復興特別所得税', value: `${formatYen(result.reconstruction_tax)} 円` },
-					{ label: '所得税及び復興特別所得税', value: `${formatYen(result.total_tax)} 円` },
-					{ label: '源泉徴収税額', value: `${formatYen(result.withholding_tax)} 円` }
+					{ label: '課税標準', value: `${formatYen(result.taxable_base)}円` },
+					{ label: '所得税', value: `${formatYen(result.income_tax)}円` },
+					{ label: '復興特別所得税', value: `${formatYen(result.reconstruction_tax)}円` },
+					{ label: '所得税及び復興特別所得税', value: `${formatYen(result.total_tax)}円` },
+					{ label: '源泉徴収税額', value: `${formatYen(result.withholding_tax)}円` }
 				]
 	);
 
@@ -188,10 +188,10 @@
 						account:
 							group.account_id === null
 								? '一般口座（合算）'
-								: (account?.name ?? `口座 #${group.account_id}`),
+								: (account?.name ?? `口座#${group.account_id}`),
 						instrument:
 							instrument === undefined
-								? `銘柄 #${group.instrument_id}`
+								? `銘柄#${group.instrument_id}`
 								: `${instrument.symbol} ${instrument.name}`,
 						kind: formatInstrumentKind(group.kind),
 						reporting: formatAccountReporting(group.reporting),
@@ -213,10 +213,10 @@
 					const instrument = instrumentById.get(group.instrument_id);
 					return {
 						key: `${index}-${group.account_id}-${group.instrument_id}-${group.kind}`,
-						account: account?.name ?? `口座 #${group.account_id}`,
+						account: account?.name ?? `口座#${group.account_id}`,
 						instrument:
 							instrument === undefined
-								? `銘柄 #${group.instrument_id}`
+								? `銘柄#${group.instrument_id}`
 								: `${instrument.symbol} ${instrument.name}`,
 						kind: formatIncomeKind(group.kind),
 						taxation: dividendRowLabel(group, account?.kind),
@@ -339,7 +339,7 @@
 						{/each}
 					</div>
 					<p class="text-muted-foreground text-xs">
-						申告不要を選択できるのは特定口座（源泉徴収あり）のみです。NISA 口座は申告対象外です。
+						申告不要を選択できるのは特定口座（源泉徴収あり）のみです。NISA口座は申告対象外です。
 					</p>
 				</section>
 
@@ -397,7 +397,7 @@
 	<Card.Root class="min-w-0">
 		<Card.Header>
 			<Card.Title class="font-serif text-lg font-semibold">
-				{result.tax_year} 年分 証券税の計算結果
+				{result.tax_year}年分 証券税の計算結果
 			</Card.Title>
 			<Card.Description>
 				申告分離課税・総合課税の証券税額（入力・結果は保存していません）
@@ -523,7 +523,7 @@
 						<Table.Body>
 							{#each result.carryover_used as row (row.year)}
 								<Table.Row>
-									<Table.Cell>{row.year} 年分</Table.Cell>
+									<Table.Cell>{row.year}年分</Table.Cell>
 									<Table.Cell class="text-right tabular-nums"><Amount value={row.amount} /></Table.Cell>
 								</Table.Row>
 							{/each}
@@ -544,7 +544,7 @@
 						<Table.Body>
 							{#each result.carryover_out as row (row.year)}
 								<Table.Row>
-									<Table.Cell>{row.year} 年分</Table.Cell>
+									<Table.Cell>{row.year}年分</Table.Cell>
 									<Table.Cell class="text-right tabular-nums"><Amount value={row.amount} /></Table.Cell>
 								</Table.Row>
 							{/each}

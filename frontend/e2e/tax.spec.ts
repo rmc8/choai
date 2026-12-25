@@ -29,7 +29,7 @@ test('所得税の計算で申告納税額・内訳・根拠が表示され、�
 
 	await expect(page.getByText('令和7年分 所得税の計算結果')).toBeVisible();
 	await expect(page.getByText('申告納税額（納付）')).toBeVisible();
-	await expect(page.getByText('143,400 円').first()).toBeVisible();
+	await expect(page.getByText('143,400円').first()).toBeVisible();
 	await expect(page.getByRole('row', { name: /合計所得金額/ })).toContainText('3,560,000');
 	await expect(page.getByRole('row', { name: /所得控除合計/ })).toContainText('1,180,000');
 	await expect(page.getByRole('heading', { name: '根拠' })).toBeVisible();
@@ -46,7 +46,7 @@ test('所得税の計算で申告納税額・内訳・根拠が表示され、�
 	await form.locator('#income-salary-revenue').fill('abc');
 	await form.getByRole('button', { name: '計算する' }).click();
 	await expect(page.getByRole('alert').first()).toContainText(
-		'給与収入は 0 以上の整数で入力してください'
+		'給与収入は0以上の整数で入力してください'
 	);
 
 	// リロードで入力・結果が消える（保存していない）
@@ -73,7 +73,7 @@ test('外国税額控除の計算で繰越行の追加・削除と結果・根�
 	// 繰越行の追加・削除
 	await form.getByRole('button', { name: '繰越を追加' }).click();
 	await expect(form.locator('#carryover-0-year')).toBeVisible();
-	await form.getByRole('button', { name: '繰越 1 行目を削除' }).click();
+	await form.getByRole('button', { name: '繰越1行目を削除' }).click();
 	await expect(form.locator('#carryover-0-year')).toHaveCount(0);
 
 	await form.getByRole('button', { name: '繰越を追加' }).click();
@@ -164,7 +164,7 @@ test('証券タブで証券税を計算し所得税へ引き継ぎ、リロー�
 
 		await form.locator('#securities-tax-year').fill('2025');
 		await form.getByRole('button', { name: '計算する' }).click();
-		await expect(page.getByText('2025 年分 証券税の計算結果')).toBeVisible();
+		await expect(page.getByText('2025年分 証券税の計算結果')).toBeVisible();
 		await expect(page.getByText('申告納税額（納付）', { exact: true })).toBeVisible();
 		await expect(page.getByRole('row', { name: /申告分離課税の配当所得等/ })).toContainText(
 			'3,737'
@@ -176,7 +176,7 @@ test('証券タブで証券税を計算し所得税へ引き継ぎ、リロー�
 
 		await page.getByRole('button', { name: '所得税の計算へ引き継ぐ' }).click();
 		await expect(page).toHaveURL('/tax?tab=income&year=2025');
-		await expect(page.getByText('証券台帳の計算結果を引き継ぎ中（2025 年分）')).toBeVisible();
+		await expect(page.getByText('証券台帳の計算結果を引き継ぎ中（2025年分）')).toBeVisible();
 		const incomeForm = page.locator('form:visible');
 		await expect(incomeForm.locator('#income-tax-year')).toHaveValue('2025');
 		await expect(incomeForm.locator('#income-rsu-foreign-income')).toBeVisible();
@@ -249,7 +249,7 @@ test('所得税タブから申告書の欄へ割り当て、証券引き継ぎ�
 		await page.goto('/tax?tab=securities');
 		const securitiesForm = page.locator('form:visible');
 		await securitiesForm.getByRole('button', { name: '計算する' }).click();
-		await expect(page.getByText('2025 年分 証券税の計算結果')).toBeVisible();
+		await expect(page.getByText('2025年分 証券税の計算結果')).toBeVisible();
 		await page.getByRole('button', { name: '所得税の計算へ引き継ぐ' }).click();
 		await expect(page).toHaveURL('/tax?tab=income&year=2025');
 
@@ -259,14 +259,14 @@ test('所得税タブから申告書の欄へ割り当て、証券引き継ぎ�
 		await expect(page.getByText('所得税の計算結果')).toBeVisible();
 
 		await page.getByRole('button', { name: '申告書の欄へ割り当てる' }).click();
-		await expect(page.getByText('2025 年分 申告書の欄の割り当て')).toBeVisible();
-		await expect(page.getByRole('button', { name: '印刷 / PDF で保存' })).toBeVisible();
+		await expect(page.getByText('2025年分 申告書の欄の割り当て')).toBeVisible();
+		await expect(page.getByRole('button', { name: '印刷/PDFで保存' })).toBeVisible();
 		await expect(page.getByRole('heading', { name: '第一表', exact: true })).toBeVisible();
 		await expect(page.getByRole('heading', { name: '第三表', exact: true })).toBeVisible();
 
 		// 再計算したらマッピング結果をクリアする
 		await incomeForm.getByRole('button', { name: '計算する' }).click();
-		await expect(page.getByText('2025 年分 申告書の欄の割り当て')).toHaveCount(0);
+		await expect(page.getByText('2025年分 申告書の欄の割り当て')).toHaveCount(0);
 	} finally {
 		await page.request.delete(`/v1/securities/income/${income.id}`, { headers });
 		await page.request.delete(`/v1/securities/accounts/${account.id}`, { headers });
@@ -282,7 +282,7 @@ test('消費税タブと住民税・ふるさと納税タブで計算と根拠�
 	const consumptionPanel = page.getByRole('tabpanel', { name: '消費税' });
 	await consumptionPanel.locator('#consumption-std-sales').fill('5500000');
 	await consumptionPanel.getByRole('button', { name: '計算する' }).click();
-	await expect(consumptionPanel.getByText('2025 年分 消費税の計算結果')).toBeVisible();
+	await expect(consumptionPanel.getByText('2025年分 消費税の計算結果')).toBeVisible();
 	await expect(consumptionPanel.getByText('100,000 円').first()).toBeVisible();
 
 	await page.getByRole('tab', { name: '住民税・ふるさと納税' }).click();
@@ -292,7 +292,7 @@ test('消費税タブと住民税・ふるさと納税タブで計算と根拠�
 	await residentPanel.locator('#resident-deductions').fill('600000');
 	await residentPanel.locator('#resident-furusato').fill('50000');
 	await residentPanel.getByRole('button', { name: '計算する' }).click();
-	await expect(residentPanel.getByText('2025 年分 住民税・ふるさと納税の計算結果')).toBeVisible();
+	await expect(residentPanel.getByText('2025年分 住民税・ふるさと納税の計算結果')).toBeVisible();
 	await expect(residentPanel.getByText('ふるさと納税 推定上限額（目安）')).toBeVisible();
 	await expect(residentPanel.getByRole('heading', { name: '根拠' })).toBeVisible();
 
@@ -304,7 +304,7 @@ test('消費税タブと住民税・ふるさと納税タブで計算と根拠�
 	await housingPanel.locator('#housing-income-tax').fill('180000');
 	await housingPanel.locator('#housing-resident-taxable').fill('4000000');
 	await housingPanel.getByRole('button', { name: '計算する' }).click();
-	await expect(housingPanel.getByText('2025 年居住 住宅ローン控除の計算結果')).toBeVisible();
+	await expect(housingPanel.getByText('2025年居住 住宅ローン控除の計算結果')).toBeVisible();
 	await expect(housingPanel.getByText('180,000 円').first()).toBeVisible();
 	await expect(housingPanel.getByText('65,000 円').first()).toBeVisible();
 });

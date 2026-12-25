@@ -118,11 +118,11 @@ function isHealth(value: unknown): value is Health {
 export async function getHealth(): Promise<Health> {
 	const response = await fetch('/healthz', { headers: { Accept: 'application/json' } });
 	if (!response.ok) {
-		throw new Error(`healthz が HTTP ${response.status} を返しました`);
+		throw new Error(`healthzがHTTP ${response.status}を返しました`);
 	}
 	const payload: unknown = await response.json();
 	if (!isHealth(payload)) {
-		throw new Error('healthz の応答が想定の形ではありません');
+		throw new Error('healthzの応答が想定の形ではありません');
 	}
 	return payload;
 }

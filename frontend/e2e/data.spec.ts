@@ -34,7 +34,7 @@ test('CSV 取込をプレビュー・適用し、履歴更新と不正行エラ�
 	try {
 		await page.goto('/data?tab=import');
 		await expect(page.getByRole('heading', { name: 'データ管理' })).toBeVisible();
-		await expect(page.getByRole('tab', { name: 'CSV 取込' })).toHaveAttribute(
+		await expect(page.getByRole('tab', { name: 'CSV取込' })).toHaveAttribute(
 			'aria-selected',
 			'true'
 		);
@@ -68,7 +68,7 @@ test('CSV 取込をプレビュー・適用し、履歴更新と不正行エラ�
 		await expect(applyButton).toBeEnabled();
 
 		await applyButton.click();
-		await expect(page.getByText('2 件', { exact: true }).first()).toBeVisible();
+		await expect(page.getByText('2件', { exact: true }).first()).toBeVisible();
 		await expect(page.getByRole('cell', { name: 'bank-valid.csv' })).toBeVisible();
 
 		// 後始末用に取込で作った仕訳 ID を控える
@@ -90,7 +90,7 @@ test('CSV 取込をプレビュー・適用し、履歴更新と不正行エラ�
 		await page.getByRole('button', { name: 'プレビュー' }).click();
 		await expect(page.getByText('壊れた行')).toBeVisible();
 		await applyButton.click();
-		await expect(page.getByRole('alert').first()).toContainText('2 行目');
+		await expect(page.getByRole('alert').first()).toContainText('2行目');
 	} finally {
 		for (const id of createdJournalIds) {
 			await page.request.delete(`/v1/journals/${id}?reason=e2e-cleanup`, { headers });
@@ -126,13 +126,13 @@ test('バックアップ作成と JSON/CSV エクスポートが動作する', a
 
 		// JSON ダウンロード
 		const jsonDownloadPromise = page.waitForEvent('download');
-		await page.getByRole('button', { name: 'JSON をダウンロード' }).click();
+		await page.getByRole('button', { name: 'JSONをダウンロード' }).click();
 		const jsonDownload = await jsonDownloadPromise;
 		expect(jsonDownload.suggestedFilename()).toBe('choai-export.json');
 
 		// CSV ダウンロード
 		const csvDownloadPromise = page.waitForEvent('download');
-		await page.getByRole('button', { name: 'CSV をダウンロード' }).click();
+		await page.getByRole('button', { name: 'CSVをダウンロード' }).click();
 		const csvDownload = await csvDownloadPromise;
 		expect(csvDownload.suggestedFilename()).toBe('choai-accounts.csv');
 	} finally {

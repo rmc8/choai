@@ -25,7 +25,7 @@
 	<div class="flex flex-col gap-1">
 		<h3 class="text-sm font-medium">{title}</h3>
 		<p class="text-muted-foreground text-xs">
-			1 USD = 分子 ÷ 分母 円（例: 157.85 円 → 15785 / 100）
+			1 USD = 分子 ÷ 分母円（例: 157.85円 → 15785 / 100）
 		</p>
 	</div>
 	<Field.FieldGroup>

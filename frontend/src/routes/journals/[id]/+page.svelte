@@ -25,7 +25,7 @@
 
 	async function submit(input: JournalInput, reason: string): Promise<void> {
 		await updateJournal(data.journal.id, input, reason);
-		toast.success(`仕訳 #${data.journal.id} を保存しました`);
+		toast.success(`仕訳#${data.journal.id}を保存しました`);
 		await invalidateAll();
 	}
 
@@ -40,7 +40,7 @@
 		deleteError = null;
 		try {
 			await deleteJournal(data.journal.id, deleteReason);
-			toast.success(`仕訳 #${data.journal.id} を削除しました`);
+			toast.success(`仕訳#${data.journal.id}を削除しました`);
 			deleteOpen = false;
 			await goto(`/journals?year=${data.journal.fiscal_year}`);
 		} catch (cause) {
@@ -52,8 +52,8 @@
 </script>
 
 <PageHeader
-	title={`仕訳 #${journal.id}`}
-	description={`${journal.date} ${journal.description}（${journal.fiscal_year} 年分）`}
+	title={`仕訳#${journal.id}`}
+	description={`${journal.date} ${journal.description}（${journal.fiscal_year}年分）`}
 >
 	{#snippet actions()}
 		<a
@@ -146,7 +146,7 @@
 		<AlertDialog.Header>
 			<AlertDialog.Title>仕訳を削除</AlertDialog.Title>
 			<AlertDialog.Description>
-				{journal.date} {journal.description} を削除します。削除は監査ログに記録されます。
+				{journal.date} {journal.description}を削除します。削除は監査ログに記録されます。
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<Field.FieldGroup>

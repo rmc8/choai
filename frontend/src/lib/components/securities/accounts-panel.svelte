@@ -86,7 +86,7 @@
 	<Card.Header class="flex flex-row flex-wrap items-center justify-between gap-4">
 		<div class="flex flex-col gap-1">
 			<Card.Title>証券口座</Card.Title>
-			<Card.Description>取引・収益・RSU の記録先になる口座です。</Card.Description>
+			<Card.Description>取引・収益・RSUの記録先になる口座です。</Card.Description>
 		</div>
 		<Button onclick={openCreate}>口座を作成</Button>
 	</Card.Header>
@@ -95,7 +95,7 @@
 			<Empty>
 				<EmptyHeader>
 					<EmptyTitle>口座がありません</EmptyTitle>
-					<EmptyDescription>証券口座を登録すると取引・収益・RSU を記録できます。</EmptyDescription>
+					<EmptyDescription>証券口座を登録すると取引・収益・RSUを記録できます。</EmptyDescription>
 				</EmptyHeader>
 			</Empty>
 		{:else}

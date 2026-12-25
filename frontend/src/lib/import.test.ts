@@ -28,7 +28,7 @@ describe('parseColumnRef', () => {
 		});
 		expect(parseColumnRef('日付列', '-1')).toEqual({
 			ok: false,
-			message: '日付列の列番号は 0 以上の整数で入力してください'
+			message: '日付列の列番号は0以上の整数で入力してください'
 		});
 	});
 });
@@ -148,13 +148,13 @@ function referenceBase64(bytes: Uint8Array): string {
 
 describe('表示・エラー詳細ヘルパー', () => {
 	it('種別・文字コード・候補状態を日本語で整形する', () => {
-		expect(formatSourceKind('bank_csv')).toBe('銀行 CSV');
-		expect(formatSourceKind('card_csv')).toBe('カード CSV');
+		expect(formatSourceKind('bank_csv')).toBe('銀行CSV');
+		expect(formatSourceKind('card_csv')).toBe('カードCSV');
 		expect(formatCsvEncoding('utf8')).toBe('UTF-8');
 		expect(formatCsvEncoding('shift_jis')).toBe('Shift_JIS');
 		expect(formatCandidateStatus({ kind: 'new' })).toBe('新規');
 		expect(formatCandidateStatus({ kind: 'duplicate_existing', journal_id: 12 })).toBe(
-			'既存と重複（仕訳 #12）'
+			'既存と重複（仕訳#12）'
 		);
 		expect(formatCandidateStatus({ kind: 'duplicate_in_file' })).toBe('ファイル内重複');
 		expect(formatCandidateStatus({ kind: 'invalid', message: '日付が不正' })).toBe(

@@ -62,7 +62,7 @@
 				name: name.trim(),
 				category: toAccountCategory(createCategory)
 			});
-			toast.success(`勘定科目 ${created.code} を作成しました`);
+			toast.success(`勘定科目${created.code}を作成しました`);
 			createOpen = false;
 			code = '';
 			name = '';
@@ -88,7 +88,7 @@
 		editError = null;
 		try {
 			await updateAccount(editTarget.code, editName.trim());
-			toast.success(`勘定科目 ${editTarget.code} を更新しました`);
+			toast.success(`勘定科目${editTarget.code}を更新しました`);
 			editTarget = null;
 			await invalidateAll();
 		} catch (cause) {
@@ -104,7 +104,7 @@
 		deleteError = null;
 		try {
 			await deleteAccount(deleteTarget.code);
-			toast.success(`勘定科目 ${deleteTarget.code} を削除しました`);
+			toast.success(`勘定科目${deleteTarget.code}を削除しました`);
 			deleteTarget = null;
 			await invalidateAll();
 		} catch (cause) {
@@ -259,7 +259,7 @@
 		<Dialog.Header>
 			<Dialog.Title>名称を変更</Dialog.Title>
 			<Dialog.Description>
-				{editTarget?.code} の名称を変更します。
+				{editTarget?.code}の名称を変更します。
 			</Dialog.Description>
 		</Dialog.Header>
 		<form onsubmit={submitEdit} class="flex flex-col gap-4">
@@ -294,7 +294,7 @@
 		<AlertDialog.Header>
 			<AlertDialog.Title>勘定科目を削除</AlertDialog.Title>
 			<AlertDialog.Description>
-				{deleteTarget?.code} {deleteTarget?.name} を削除します。使用中の科目は削除できません。
+				{deleteTarget?.code} {deleteTarget?.name}を削除します。使用中の科目は削除できません。
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		{#if deleteError !== null}

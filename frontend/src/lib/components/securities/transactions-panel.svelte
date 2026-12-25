@@ -97,7 +97,7 @@
 		createError = null;
 		try {
 			const created = await createSecuritiesTransaction(built.input);
-			toast.success(`取引 #${created.id} を作成しました`);
+			toast.success(`取引#${created.id}を作成しました`);
 			createOpen = false;
 			await invalidateAll();
 		} catch (cause) {
@@ -113,7 +113,7 @@
 		deleteError = null;
 		try {
 			await deleteSecuritiesTransaction(deleteTarget.id);
-			toast.success(`取引 #${deleteTarget.id} を削除しました`);
+			toast.success(`取引#${deleteTarget.id}を削除しました`);
 			deleteTarget = null;
 			await invalidateAll();
 		} catch (cause) {
@@ -188,10 +188,10 @@
 								{formatMinorUnits(transaction.fee, currencyOf(transaction.instrument_id))}
 							</Table.Cell>
 							<Table.Cell class="text-right tabular-nums">
-								{formatYen(transaction.withholding_tax)} 円
+								{formatYen(transaction.withholding_tax)}円
 							</Table.Cell>
 							<Table.Cell class="text-right tabular-nums">
-								{formatYen(transaction.yen_gross_amount)} 円
+								{formatYen(transaction.yen_gross_amount)}円
 							</Table.Cell>
 							<Table.Cell class="text-right">
 								<Button
@@ -412,7 +412,7 @@
 		<AlertDialog.Header>
 			<AlertDialog.Title>取引を削除</AlertDialog.Title>
 			<AlertDialog.Description>
-				取引 #{deleteTarget?.id}（{deleteTarget?.trade_date}）を削除します。
+				取引#{deleteTarget?.id}（{deleteTarget?.trade_date}）を削除します。
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		{#if deleteError !== null}

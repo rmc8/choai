@@ -187,7 +187,7 @@
 		<Card.Header>
 			<Card.Title class="font-serif text-lg font-semibold">円換算</Card.Title>
 			<Card.Description>
-				登録済みレートを参照して USD を円へ換算します（USD のみ対応）
+				登録済みレートを参照してUSDを円へ換算します（USDのみ対応）
 			</Card.Description>
 		</Card.Header>
 		<Card.Content class="flex flex-col gap-6">
@@ -195,7 +195,7 @@
 				<Field.FieldGroup>
 					<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 						<Field.Field>
-							<Field.FieldLabel for="fx-convert-amount">金額（USD セント）</Field.FieldLabel>
+							<Field.FieldLabel for="fx-convert-amount">金額（USDセント）</Field.FieldLabel>
 							<Input
 								id="fx-convert-amount"
 								type="number"
@@ -207,7 +207,7 @@
 								oninput={(event) => (convertAmount = event.currentTarget.value)}
 							/>
 							<Field.FieldDescription>
-								USD の最小単位（セント）。例: 12.34 USD → 1234
+								USDの最小単位（セント）。例: 12.34 USD → 1234
 							</Field.FieldDescription>
 						</Field.Field>
 						<Field.Field>

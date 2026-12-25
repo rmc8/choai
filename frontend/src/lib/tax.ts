@@ -40,9 +40,9 @@ export const DEFAULT_TAX_YEAR = 2025;
 
 export const BLUE_DEDUCTION_OPTIONS: readonly { value: BlueDeduction; label: string }[] = [
 	{ value: 'none', label: 'なし（白色申告）' },
-	{ value: 'ten_man', label: '10 万円' },
-	{ value: 'fifty_five_man', label: '55 万円' },
-	{ value: 'sixty_five_man', label: '65 万円' }
+	{ value: 'ten_man', label: '10万円' },
+	{ value: 'fifty_five_man', label: '55万円' },
+	{ value: 'sixty_five_man', label: '65万円' }
 ];
 
 export const MEDICAL_METHOD_OPTIONS: readonly { value: MedicalMethod; label: string }[] = [
@@ -54,7 +54,7 @@ export const MEDICAL_METHOD_OPTIONS: readonly { value: MedicalMethod; label: str
 export const LOCAL_TAX_RESIDENCE_OPTIONS: readonly { value: LocalTaxResidence; label: string }[] = [
 	{ value: 'non_designated_city', label: '指定都市以外' },
 	{ value: 'designated_city', label: '指定都市' },
-	{ value: 'overseas_on_next_january_first', label: '翌年 1 月 1 日に国外' }
+	{ value: 'overseas_on_next_january_first', label: '翌年1月1日に国外' }
 ];
 
 export const ACCOUNT_REPORTING_OPTIONS: readonly { value: AccountReporting; label: string }[] = [
@@ -234,8 +234,8 @@ const MEDICAL_LABELS = {
 } as const;
 
 const FOREIGN_CREDIT_EXTRA_LABELS = {
-	rsu_foreign_income: 'RSU の国外源泉給与所得',
-	rsu_foreign_tax_paid: 'RSU の外国源泉税（国外部分）'
+	rsu_foreign_income: 'RSUの国外源泉給与所得',
+	rsu_foreign_tax_paid: 'RSUの外国源泉税（国外部分）'
 } as const;
 
 const FOREIGN_AMOUNT_LABELS = {
@@ -413,11 +413,11 @@ export function buildForeignTaxCreditRequest(
 	for (const [index, row] of draft.carryovers.entries()) {
 		const carryoverYear = parseAmount(row.year);
 		if (carryoverYear === null) {
-			return { ok: false, message: `繰越 ${index + 1} 行目の年を整数で入力してください` };
+			return { ok: false, message: `繰越${index + 1}行目の年を整数で入力してください` };
 		}
 		const parsed = parseAmounts(CARRYOVER_AMOUNT_LABELS, row);
 		if (!parsed.ok) {
-			return { ok: false, message: `繰越 ${index + 1} 行目の${parsed.message}` };
+			return { ok: false, message: `繰越${index + 1}行目の${parsed.message}` };
 		}
 		carryovers.push({ year: carryoverYear, ...parsed.values });
 	}

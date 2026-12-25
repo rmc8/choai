@@ -81,12 +81,12 @@ test('固定資産の登録・編集・スケジュール・記帳・再実行�
 	await page.getByRole('tab', { name: '減価償却' }).click();
 	await expect(page).toHaveURL(/\/assets\?tab=depreciation/);
 	await page.getByRole('button', { name: '減価償却費を記帳' }).click();
-	await expect(page.getByText('1 件', { exact: true }).first()).toBeVisible();
+	await expect(page.getByText('1件', { exact: true }).first()).toBeVisible();
 	await expect(page.getByRole('cell', { name: 'MacBook Pro E2E' })).toBeVisible();
 
 	// 再実行はスキップ
 	await page.getByRole('button', { name: '減価償却費を記帳' }).click();
-	await expect(page.getByText('0 件', { exact: true }).first()).toBeVisible();
+	await expect(page.getByText('0件', { exact: true }).first()).toBeVisible();
 
 	// 記帳済み資産の削除は 409
 	await page.getByRole('tab', { name: '資産一覧' }).click();

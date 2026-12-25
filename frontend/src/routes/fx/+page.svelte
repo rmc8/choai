@@ -17,7 +17,7 @@
 	}
 </script>
 
-<PageHeader title="為替レート" description="為替レートの登録・参照と USD から円への換算" />
+<PageHeader title="為替レート" description="為替レートの登録・参照とUSDから円への換算" />
 
 <Tabs.Root bind:value={tab} onValueChange={changeTab}>
 	<Tabs.List>

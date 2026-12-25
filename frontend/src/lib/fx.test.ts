@@ -123,11 +123,11 @@ describe('buildConvertFxRequest', () => {
 	it('金額が空・非整数ならエラー', () => {
 		expect(buildConvertFxRequest(defaultConvertFxDraft())).toEqual({
 			ok: false,
-			message: '金額（USD セント）を整数で入力してください'
+			message: '金額（USDセント）を整数で入力してください'
 		});
 		expect(buildConvertFxRequest({ ...defaultConvertFxDraft(), amount_minor: '12.34' })).toEqual({
 			ok: false,
-			message: '金額（USD セント）を整数で入力してください'
+			message: '金額（USDセント）を整数で入力してください'
 		});
 	});
 });

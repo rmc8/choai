@@ -215,12 +215,12 @@
 		result === null
 			? []
 			: [
-					{ label: '課税所得', value: `${formatYen(result.taxable_income)} 円` },
+					{ label: '課税所得', value: `${formatYen(result.taxable_income)}円` },
 					{ label: '限界税率', value: `${result.marginal_rate_percent}%` },
-					{ label: '基準所得税額', value: `${formatYen(result.base_income_tax)} 円` },
-					{ label: '復興特別所得税額', value: `${formatYen(result.reconstruction_tax)} 円` },
-					{ label: '所得税及び復興特別所得税', value: `${formatYen(result.total_tax)} 円` },
-					{ label: '源泉徴収税額', value: `${formatYen(result.withholding_tax)} 円` }
+					{ label: '基準所得税額', value: `${formatYen(result.base_income_tax)}円` },
+					{ label: '復興特別所得税額', value: `${formatYen(result.reconstruction_tax)}円` },
+					{ label: '所得税及び復興特別所得税', value: `${formatYen(result.total_tax)}円` },
+					{ label: '源泉徴収税額', value: `${formatYen(result.withholding_tax)}円` }
 				]
 	);
 
@@ -291,7 +291,7 @@
 			summary.general_dividends.fund_distribution +
 			summary.general_dividends.foreign;
 		return [
-			{ label: 'RSU 給与算入額', value: summary.rsu_salary_revenue },
+			{ label: 'RSU給与算入額', value: summary.rsu_salary_revenue },
 			{ label: '総合課税の配当所得', value: general },
 			{ label: '申告分離課税の譲渡所得等', value: summary.separate_listed_gain_after },
 			{ label: '申告分離課税の配当所得等', value: summary.separate_dividend_after },
@@ -317,7 +317,7 @@
 					<div class="flex flex-wrap items-start justify-between gap-4">
 						<div class="flex flex-col gap-1">
 							<h2 class="text-sm font-medium">
-								証券台帳の計算結果を引き継ぎ中（{handoff.summary.tax_year} 年分）
+								証券台帳の計算結果を引き継ぎ中（{handoff.summary.tax_year}年分）
 							</h2>
 							<p class="text-muted-foreground text-sm">
 								証券税の計算結果を所得税計算へ渡します（入力は保存しません）
@@ -331,7 +331,7 @@
 						{#each handoffItems as item (item.label)}
 							<div class="flex flex-col gap-1">
 								<dt class="text-muted-foreground text-xs">{item.label}</dt>
-								<dd class="text-sm tabular-nums">{formatYen(item.value)} 円</dd>
+								<dd class="text-sm tabular-nums">{formatYen(item.value)}円</dd>
 							</div>
 						{/each}
 					</dl>
@@ -646,7 +646,7 @@
 						<div class="grid gap-4 sm:grid-cols-2">
 							<Field.Field>
 								<Field.FieldLabel for="income-rsu-foreign-income">
-									RSU の国外源泉給与所得
+									RSUの国外源泉給与所得
 								</Field.FieldLabel>
 								<Input
 									id="income-rsu-foreign-income"
@@ -656,12 +656,12 @@
 									bind:value={rsuForeignIncome}
 								/>
 								<Field.FieldDescription>
-									調整国外所得金額に算入する RSU の国外源泉部分（円）
+									調整国外所得金額に算入するRSUの国外源泉部分（円）
 								</Field.FieldDescription>
 							</Field.Field>
 							<Field.Field>
 								<Field.FieldLabel for="income-rsu-foreign-tax-paid">
-									RSU の外国源泉税（国外部分）
+									RSUの外国源泉税（国外部分）
 								</Field.FieldLabel>
 								<Input
 									id="income-rsu-foreign-tax-paid"
@@ -671,7 +671,7 @@
 									bind:value={rsuForeignTaxPaid}
 								/>
 								<Field.FieldDescription>
-									控除対象となる RSU の外国源泉税のうち国外源泉部分（円）
+									控除対象となるRSUの外国源泉税のうち国外源泉部分（円）
 								</Field.FieldDescription>
 							</Field.Field>
 							<Field.Field>

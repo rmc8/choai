@@ -37,11 +37,11 @@
 	<Card.Root>
 		<Card.Header>
 			<Card.Title>接続</Card.Title>
-			<Card.Description>API はこのページと同じオリジンの `/v1` です。</Card.Description>
+			<Card.Description>APIはこのページと同じオリジンの`/v1`です。</Card.Description>
 		</Card.Header>
 		<Card.Content class="flex flex-col gap-4">
 			<div class="flex items-center justify-between gap-4">
-				<span class="text-sm font-medium">API ベース URL</span>
+				<span class="text-sm font-medium">APIベースURL</span>
 				<code class="bg-muted rounded px-2 py-0.5 text-sm">/v1</code>
 			</div>
 			<Separator />

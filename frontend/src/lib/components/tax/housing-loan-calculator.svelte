@@ -190,10 +190,10 @@
 	<Card.Root class="min-w-0">
 		<Card.Header>
 			<Card.Title class="font-serif text-lg font-semibold">
-				{result.residence_year} 年居住 住宅ローン控除の計算結果
+				{result.residence_year}年居住 住宅ローン控除の計算結果
 			</Card.Title>
 			<Card.Description>
-				{result.eligible ? '控除対象' : '要件外（控除額 0 円）'}
+				{result.eligible ? '控除対象' : '要件外（控除額0円）'}
 			</Card.Description>
 		</Card.Header>
 		<Card.Content class="flex flex-col gap-6">

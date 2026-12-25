@@ -34,7 +34,7 @@
 		createError = null;
 		try {
 			const created = await createFiscalYear(year);
-			toast.success(`${created.year} 年分を作成しました`);
+			toast.success(`${created.year}年分を作成しました`);
 			createOpen = false;
 			yearInput = '';
 			await invalidateAll();
@@ -52,7 +52,7 @@
 		try {
 			await updateFiscalYear(fiscalYear.year, next);
 			toast.success(
-				`${fiscalYear.year} 年分を${next === 'closed' ? '締め切りました' : '再開しました'}`
+				`${fiscalYear.year}年分を${next === 'closed' ? '締め切りました' : '再開しました'}`
 			);
 			await invalidateAll();
 		} catch (cause) {
@@ -90,7 +90,7 @@
 				<Table.Body>
 					{#each data.years as fiscalYear (fiscalYear.year)}
 						<Table.Row>
-							<Table.Cell class="font-medium">{fiscalYear.year} 年分</Table.Cell>
+							<Table.Cell class="font-medium">{fiscalYear.year}年分</Table.Cell>
 							<Table.Cell>
 								<span class="text-muted-foreground inline-flex items-center gap-2 text-sm">
 									<span

@@ -242,7 +242,7 @@
 	<Card.Header class="flex flex-row flex-wrap items-center justify-between gap-4">
 		<div class="flex flex-col gap-1">
 			<Card.Title class="font-serif text-lg font-semibold">資産一覧</Card.Title>
-			<Card.Description>登録済みの固定資産（ID 昇順）</Card.Description>
+			<Card.Description>登録済みの固定資産（ID昇順）</Card.Description>
 		</div>
 		<Button onclick={openCreate}>固定資産を登録</Button>
 	</Card.Header>
@@ -280,7 +280,7 @@
 							<Table.Cell class="font-mono text-xs whitespace-nowrap">{asset.service_start_date}</Table.Cell>
 							<Table.Cell class="text-right tabular-nums"><Amount value={asset.acquisition_cost} /></Table.Cell>
 							<Table.Cell class="text-right tabular-nums">
-								{asset.useful_life_years === null ? '—' : `${asset.useful_life_years} 年`}
+								{asset.useful_life_years === null ? '—' : `${asset.useful_life_years}年`}
 							</Table.Cell>
 							<Table.Cell class="whitespace-nowrap text-sm">{formatDepreciationMethod(asset.method)}</Table.Cell>
 							<Table.Cell class="text-muted-foreground whitespace-nowrap text-sm">
@@ -326,7 +326,7 @@
 				<div class="grid gap-4 sm:grid-cols-2">
 					<Field.Field class="sm:col-span-2">
 						<Field.FieldLabel for="asset-name">資産名</Field.FieldLabel>
-						<Input id="asset-name" placeholder="ノート PC" bind:value={name} />
+						<Input id="asset-name" placeholder="ノートPC" bind:value={name} />
 					</Field.Field>
 					<Field.Field>
 						<Field.FieldLabel for="asset-class">資産区分</Field.FieldLabel>
@@ -485,7 +485,7 @@
 					</Field.Field>
 					<Field.Field orientation="horizontal">
 						<Checkbox id="asset-short-life" bind:checked={isShortLife} />
-						<Field.FieldLabel for="asset-short-life">使用可能期間が 1 年未満</Field.FieldLabel>
+						<Field.FieldLabel for="asset-short-life">使用可能期間が1年未満</Field.FieldLabel>
 					</Field.Field>
 					<Field.Field orientation="horizontal">
 						<Checkbox id="asset-for-leasing" bind:checked={isForLeasing} />
@@ -521,7 +521,7 @@
 		<AlertDialog.Header>
 			<AlertDialog.Title>固定資産を削除</AlertDialog.Title>
 			<AlertDialog.Description>
-				{deleteTarget?.name} を削除します。償却費が記帳済みの資産は削除できません。
+				{deleteTarget?.name}を削除します。償却費が記帳済みの資産は削除できません。
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		{#if deleteError !== null}

@@ -160,7 +160,7 @@ describe('buildIncomeTaxRequest', () => {
 			const result = buildIncomeTaxRequest({ ...defaultIncomeDraft(), salary_revenue: value });
 			expect(result).toEqual({
 				ok: false,
-				message: '給与収入は 0 以上の整数で入力してください'
+				message: '給与収入は0以上の整数で入力してください'
 			});
 		}
 		const life = buildIncomeTaxRequest({
@@ -169,7 +169,7 @@ describe('buildIncomeTaxRequest', () => {
 		});
 		expect(life).toEqual({
 			ok: false,
-			message: '介護医療保険料は 0 以上の整数で入力してください'
+			message: '介護医療保険料は0以上の整数で入力してください'
 		});
 		const medical = buildIncomeTaxRequest({
 			...defaultIncomeDraft(),
@@ -177,7 +177,7 @@ describe('buildIncomeTaxRequest', () => {
 		});
 		expect(medical).toEqual({
 			ok: false,
-			message: '保険金等の補てん額は 0 以上の整数で入力してください'
+			message: '保険金等の補てん額は0以上の整数で入力してください'
 		});
 	});
 
@@ -249,7 +249,7 @@ describe('buildForeignTaxCreditRequest', () => {
 				...base,
 				carryovers: [{ ...defaultCarryoverDraft(), year: '', excess: '1' }]
 			})
-		).toEqual({ ok: false, message: '繰越 1 行目の年を整数で入力してください' });
+		).toEqual({ ok: false, message: '繰越1行目の年を整数で入力してください' });
 		expect(
 			buildForeignTaxCreditRequest({
 				...base,
@@ -260,7 +260,7 @@ describe('buildForeignTaxCreditRequest', () => {
 			})
 		).toEqual({
 			ok: false,
-			message: '繰越 2 行目の控除限度超過額は 0 以上の整数で入力してください'
+			message: '繰越2行目の控除限度超過額は0以上の整数で入力してください'
 		});
 	});
 });
@@ -456,7 +456,7 @@ describe('所得税計算への証券の引き継ぎ', () => {
 			})
 		).toEqual({
 			ok: false,
-			message: 'RSU の外国源泉税（国外部分）は 0 以上の整数で入力してください'
+			message: 'RSUの外国源泉税（国外部分）は0以上の整数で入力してください'
 		});
 	});
 

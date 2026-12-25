@@ -21,7 +21,7 @@
 
 	async function submit(input: JournalInput, _reason: string): Promise<void> {
 		const created = await createJournal(input);
-		toast.success(`仕訳 #${created.id} を登録しました`);
+		toast.success(`仕訳#${created.id}を登録しました`);
 		await goto(`/journals?year=${created.fiscal_year}`);
 	}
 </script>

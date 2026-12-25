@@ -60,7 +60,7 @@ describe('buildJournalInput', () => {
 				{ side: 'credit', account_code: '4001', amount: '', tax_category: 'out_of_scope' }
 			]
 		});
-		expect(result).toEqual({ ok: false, message: '2 行目の金額を 0 以上の整数で入力してください' });
+		expect(result).toEqual({ ok: false, message: '2行目の金額を0以上の整数で入力してください' });
 	});
 });
 
@@ -99,7 +99,7 @@ describe('summarizeJournalSnapshot', () => {
 				description: '売上',
 				lines: [{}, {}]
 			})
-		).toBe('2025-01-10 売上（明細 2 行）');
+		).toBe('2025-01-10 売上（明細2行）');
 	});
 
 	it('形が違えば —', () => {

@@ -65,17 +65,17 @@ export interface ConsumptionDraft {
 }
 
 const CONSUMPTION_AMOUNT_LABELS = {
-	standard_sales_tax_included: '標準税率10% 税込売上',
-	reduced_sales_tax_included: '軽減税率8% 税込売上',
-	standard_purchases_tax_included: '標準税率10% 税込仕入',
-	reduced_purchases_tax_included: '軽減税率8% 税込仕入',
+	standard_sales_tax_included: '標準税率10%税込売上',
+	reduced_sales_tax_included: '軽減税率8%税込売上',
+	standard_purchases_tax_included: '標準税率10%税込仕入',
+	reduced_purchases_tax_included: '軽減税率8%税込仕入',
 	interim_national_tax: '中間納付（国税）',
 	interim_local_tax: '中間納付（地方消費税）'
 } as const;
 
 const SIMPLIFIED_ROW_LABELS = {
-	standard_sales_tax_included: '標準税率10% 税込売上',
-	reduced_sales_tax_included: '軽減税率8% 税込売上'
+	standard_sales_tax_included: '標準税率10%税込売上',
+	reduced_sales_tax_included: '軽減税率8%税込売上'
 } as const;
 
 export function buildConsumptionTaxRequest(
@@ -91,7 +91,7 @@ export function buildConsumptionTaxRequest(
 		for (const [index, row] of draft.simplified_sales.entries()) {
 			const parsed = parseAmounts(SIMPLIFIED_ROW_LABELS, row);
 			if (!parsed.ok) {
-				return { ok: false, message: `事業区分 ${index + 1} 行目の${parsed.message}` };
+				return { ok: false, message: `事業区分${index + 1}行目の${parsed.message}` };
 			}
 			simplifiedSales.push({
 				class: row.class,

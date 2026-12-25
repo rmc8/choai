@@ -76,7 +76,7 @@ test('為替レートを登録して一覧・参照・換算を確認し、衝�
 
 	// CSV 取込
 	await page.getByRole('tab', { name: '一覧・登録' }).click();
-	await page.getByRole('button', { name: 'CSV 取込' }).click();
+	await page.getByRole('button', { name: 'CSV取込' }).click();
 	dialog = page.getByRole('dialog');
 	await dialog.locator('#fx-import-source').fill('mufg-csv-e2e');
 	await dialog.locator('#fx-import-acquired-on').fill('2025-06-02');

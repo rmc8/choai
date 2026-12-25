@@ -48,6 +48,6 @@ describe('ラベル', () => {
 		expect(formatSide('credit')).toBe('貸方');
 		expect(formatAccountCategory('asset')).toBe('資産');
 		expect(formatAccountCategory('expense')).toBe('費用');
-		expect(formatTaxCategory('taxable_sale_10')).toBe('課税売上 10%');
+		expect(formatTaxCategory('taxable_sale_10')).toBe('課税売上10%');
 	});
 });

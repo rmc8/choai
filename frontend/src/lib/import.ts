@@ -16,8 +16,8 @@ import { parseAmount } from '#lib/format';
 export const MAX_IMPORT_FILE_BYTES = 16 * 1024 * 1024;
 
 export const SOURCE_KIND_OPTIONS: readonly { value: SourceKind; label: string }[] = [
-	{ value: 'bank_csv', label: '銀行 CSV' },
-	{ value: 'card_csv', label: 'カード CSV' }
+	{ value: 'bank_csv', label: '銀行CSV' },
+	{ value: 'card_csv', label: 'カードCSV' }
 ];
 
 export const BASE_SIDE_OPTIONS: readonly { value: Side; label: string }[] = [
@@ -28,8 +28,8 @@ export const BASE_SIDE_OPTIONS: readonly { value: Side; label: string }[] = [
 export type AmountLayoutKind = 'signed' | 'withdrawal_deposit';
 
 export const AMOUNT_LAYOUT_OPTIONS: readonly { value: AmountLayoutKind; label: string }[] = [
-	{ value: 'signed', label: '1 列（符号付き）' },
-	{ value: 'withdrawal_deposit', label: '2 列（出金・入金）' }
+	{ value: 'signed', label: '1列（符号付き）' },
+	{ value: 'withdrawal_deposit', label: '2列（出金・入金）' }
 ];
 
 export function formatSourceKind(kind: SourceKind): string {
@@ -45,7 +45,7 @@ export function formatCandidateStatus(status: ImportCandidateStatus): string {
 		case 'new':
 			return '新規';
 		case 'duplicate_existing':
-			return `既存と重複（仕訳 #${status.journal_id}）`;
+			return `既存と重複（仕訳#${status.journal_id}）`;
 		case 'duplicate_in_file':
 			return 'ファイル内重複';
 		case 'invalid':
@@ -111,12 +111,12 @@ export function parseColumnRef(
 		return { ok: false, message: `${label}を入力してください` };
 	}
 	if (/^[-−－][0-9０-９]+$/.test(trimmed)) {
-		return { ok: false, message: `${label}の列番号は 0 以上の整数で入力してください` };
+		return { ok: false, message: `${label}の列番号は0以上の整数で入力してください` };
 	}
 	if (/^[0-9０-９]+$/.test(trimmed)) {
 		const index = parseAmount(trimmed);
 		if (index === null) {
-			return { ok: false, message: `${label}の列番号は 0 以上の整数で入力してください` };
+			return { ok: false, message: `${label}の列番号は0以上の整数で入力してください` };
 		}
 		return { ok: true, value: index };
 	}

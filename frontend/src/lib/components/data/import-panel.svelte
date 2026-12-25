@@ -153,7 +153,7 @@
 
 	async function buildRequest(): Promise<ImportCsvRequest | null> {
 		if (selectedFile === null) {
-			error = 'CSV ファイルを選択してください';
+			error = 'CSVファイルを選択してください';
 			rowErrors = [];
 			return null;
 		}
@@ -230,7 +230,7 @@
 			applyResult = applied;
 			preview = applied.preview;
 			toast.success(
-				`${applied.rows_imported} 件の仕訳を取り込みました（重複 ${applied.rows_duplicate} 件）`
+				`${applied.rows_imported}件の仕訳を取り込みました（重複${applied.rows_duplicate}件）`
 			);
 			await invalidateAll();
 		} catch (cause) {
@@ -244,9 +244,9 @@
 <div class="flex flex-col gap-6">
 	<Card.Root class="min-w-0">
 		<Card.Header>
-			<Card.Title class="font-serif text-lg font-semibold">CSV 取込</Card.Title>
+			<Card.Title class="font-serif text-lg font-semibold">CSV取込</Card.Title>
 			<Card.Description>
-				列マッピングと CSV ファイルから仕訳候補をプレビューして取り込みます（設定は保存しません）
+				列マッピングとCSVファイルから仕訳候補をプレビューして取り込みます（設定は保存しません）
 			</Card.Description>
 		</Card.Header>
 		<Card.Content>
@@ -443,7 +443,7 @@
 								<Field.FieldLabel for="import-date-column">日付列</Field.FieldLabel>
 								<Input
 									id="import-date-column"
-									placeholder="日付 または 0"
+									placeholder="日付または0"
 									bind:value={dateColumn}
 									oninput={markDirty}
 								/>
@@ -452,7 +452,7 @@
 								<Field.FieldLabel for="import-description-column">摘要列</Field.FieldLabel>
 								<Input
 									id="import-description-column"
-									placeholder="摘要 または 2"
+									placeholder="摘要または2"
 									bind:value={descriptionColumn}
 									oninput={markDirty}
 								/>
@@ -463,7 +463,7 @@
 								</Field.FieldLabel>
 								<Input
 									id="import-counterparty-column"
-									placeholder="取引先 または 3"
+									placeholder="取引先または3"
 									bind:value={counterpartyColumn}
 									oninput={markDirty}
 								/>
@@ -493,7 +493,7 @@
 									<Field.FieldLabel for="import-amount-column">金額列</Field.FieldLabel>
 									<Input
 										id="import-amount-column"
-										placeholder="金額 または 1"
+										placeholder="金額または1"
 										bind:value={amountColumn}
 										oninput={markDirty}
 									/>
@@ -503,7 +503,7 @@
 									<Field.FieldLabel for="import-withdrawal-column">出金列</Field.FieldLabel>
 									<Input
 										id="import-withdrawal-column"
-										placeholder="出金 または 1"
+										placeholder="出金または1"
 										bind:value={withdrawalColumn}
 										oninput={markDirty}
 									/>
@@ -512,7 +512,7 @@
 									<Field.FieldLabel for="import-deposit-column">入金列</Field.FieldLabel>
 									<Input
 										id="import-deposit-column"
-										placeholder="入金 または 2"
+										placeholder="入金または2"
 										bind:value={depositColumn}
 										oninput={markDirty}
 									/>
@@ -553,12 +553,12 @@
 						</div>
 					</Field.FieldGroup>
 					<p class="text-muted-foreground text-xs">
-						各列はヘッダ列名または 0 始まりの列番号で指定します。
+						各列はヘッダ列名または0始まりの列番号で指定します。
 					</p>
 				</section>
 
 				<section class="flex flex-col gap-3">
-					<h2 class="text-sm font-medium">CSV ファイル</h2>
+					<h2 class="text-sm font-medium">CSVファイル</h2>
 					<Field.Field>
 						<Field.FieldLabel for="import-file">ファイルを選択（UTF-8 / Shift_JIS）</Field.FieldLabel>
 						<input
@@ -583,7 +583,7 @@
 							{#if rowErrors.length > 0}
 								<ul class="list-disc pl-5 text-xs">
 									{#each rowErrors as item (`${item.row_number}-${item.message}`)}
-										<li>{item.row_number} 行目: {item.message}</li>
+										<li>{item.row_number}行目: {item.message}</li>
 									{/each}
 								</ul>
 							{/if}
@@ -617,20 +617,20 @@
 		<Card.Root class="min-w-0">
 			<Card.Header>
 				<Card.Title class="font-serif text-lg font-semibold">取込結果</Card.Title>
-				<Card.Description>履歴 #{applyResult.import_id}</Card.Description>
+				<Card.Description>履歴#{applyResult.import_id}</Card.Description>
 			</Card.Header>
 			<Card.Content>
 				<dl class="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
 					<div class="flex flex-col gap-1">
 						<dt class="text-muted-foreground text-xs">登録件数</dt>
-						<dd class="text-sm tabular-nums">{applyResult.rows_imported} 件</dd>
+						<dd class="text-sm tabular-nums">{applyResult.rows_imported}件</dd>
 					</div>
 					<div class="flex flex-col gap-1">
 						<dt class="text-muted-foreground text-xs">重複スキップ</dt>
-						<dd class="text-sm tabular-nums">{applyResult.rows_duplicate} 件</dd>
+						<dd class="text-sm tabular-nums">{applyResult.rows_duplicate}件</dd>
 					</div>
 					<div class="flex flex-col gap-1">
-						<dt class="text-muted-foreground text-xs">作成された仕訳 ID</dt>
+						<dt class="text-muted-foreground text-xs">作成された仕訳ID</dt>
 						<dd class="font-mono text-xs tabular-nums">
 							{applyResult.journal_ids.length > 0
 								? applyResult.journal_ids.map((id) => `#${id}`).join(', ')
@@ -648,7 +648,7 @@
 				<Card.Title class="font-serif text-lg font-semibold">プレビュー</Card.Title>
 				<Card.Description>
 					{preview.file_name ?? '（ファイル名なし）'}・{formatCsvEncoding(preview.encoding)}・全
-					{preview.rows_total} 行
+					{preview.rows_total}行
 				</Card.Description>
 			</Card.Header>
 			<Card.Content class="flex flex-col gap-6">
@@ -730,14 +730,14 @@
 	<Card.Root class="min-w-0">
 		<Card.Header>
 			<Card.Title class="font-serif text-lg font-semibold">取込履歴</Card.Title>
-			<Card.Description>適用済みの CSV 取込記録</Card.Description>
+			<Card.Description>適用済みのCSV取込記録</Card.Description>
 		</Card.Header>
 		<Card.Content>
 			{#if sortedSources.length === 0}
 				<Empty>
 					<EmptyHeader>
 						<EmptyTitle>取込履歴はありません</EmptyTitle>
-						<EmptyDescription>CSV 取込を適用するとここに記録されます。</EmptyDescription>
+						<EmptyDescription>CSV取込を適用するとここに記録されます。</EmptyDescription>
 					</EmptyHeader>
 				</Empty>
 			{:else}

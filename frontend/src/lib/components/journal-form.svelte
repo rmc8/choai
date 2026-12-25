@@ -205,7 +205,7 @@
 						type="button"
 						variant="outline"
 						size="icon"
-						aria-label="{index + 1} 行目を削除"
+						aria-label="{index + 1}行目を削除"
 						disabled={lines.length <= 2}
 						onclick={() => removeLine(index)}
 					>

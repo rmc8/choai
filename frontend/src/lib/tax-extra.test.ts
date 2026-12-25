@@ -65,7 +65,7 @@ describe('buildConsumptionTaxRequest', () => {
 			interim_local_tax: ''
 		});
 		expect(bad.ok).toBe(false);
-		if (!bad.ok) expect(bad.message).toContain('事業区分 1 行目');
+		if (!bad.ok) expect(bad.message).toContain('事業区分1行目');
 	});
 });
 

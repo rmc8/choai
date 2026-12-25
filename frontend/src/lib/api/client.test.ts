@@ -127,7 +127,7 @@ describe('apiRequest', () => {
 
 	it('通信失敗はユーザー向けメッセージの Error にする', async () => {
 		vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
-		await expect(apiRequest('/fiscal-years')).rejects.toThrow('API に接続できません');
+		await expect(apiRequest('/fiscal-years')).rejects.toThrow('APIに接続できません');
 	});
 });
 

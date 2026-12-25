@@ -115,7 +115,7 @@ const wholeFormatter = new Intl.NumberFormat('ja-JP');
 
 /** 金額を表示する（JPY は円、USD はセント 2 桁＋USD）。 */
 export function formatMinorUnits(amount: number, currency: Currency): string {
-	if (currency === 'JPY') return `${formatYen(amount)} 円`;
+	if (currency === 'JPY') return `${formatYen(amount)}円`;
 	const sign = amount < 0 ? '-' : '';
 	const absolute = Math.abs(amount);
 	const whole = Math.trunc(absolute / 100);
@@ -213,12 +213,12 @@ function buildRequiredFx(
 	const numerator = parseIntegerField(`${prefix}の分子`, draft.numerator);
 	if (!numerator.ok) return numerator;
 	if (numerator.value <= 0) {
-		return { ok: false, message: `${prefix}の分子は 1 以上の整数で入力してください` };
+		return { ok: false, message: `${prefix}の分子は1以上の整数で入力してください` };
 	}
 	const denominator = parseIntegerField(`${prefix}の分母`, draft.denominator);
 	if (!denominator.ok) return denominator;
 	if (denominator.value <= 0) {
-		return { ok: false, message: `${prefix}の分母は 1 以上の整数で入力してください` };
+		return { ok: false, message: `${prefix}の分母は1以上の整数で入力してください` };
 	}
 	return {
 		ok: true,
@@ -442,7 +442,7 @@ export function buildRsuVestRequest(
 	if (!vestedOn.ok) return vestedOn;
 	const shares = parseIntegerField('株数', draft.shares);
 	if (!shares.ok) return shares;
-	const fairValue = parseOptionalAmountField('時価（1 株当たり）', draft.fair_value);
+	const fairValue = parseOptionalAmountField('時価（1株当たり）', draft.fair_value);
 	if (!fairValue.ok) return fairValue;
 	const gross = parseAmountField('時価総額', draft.gross_amount);
 	if (!gross.ok) return gross;

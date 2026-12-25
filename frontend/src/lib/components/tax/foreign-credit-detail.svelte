@@ -76,7 +76,7 @@
 				<Table.Body>
 					{#each credit.carryover_used as row (row.year)}
 						<Table.Row>
-							<Table.Cell class="whitespace-nowrap">{row.year} 年分</Table.Cell>
+							<Table.Cell class="whitespace-nowrap">{row.year}年分</Table.Cell>
 							<Table.Cell class="text-right tabular-nums"><Amount value={row.income_tax} /></Table.Cell>
 							<Table.Cell class="text-right tabular-nums">
 								<Amount value={row.prefectural_tax} />
@@ -106,7 +106,7 @@
 				<Table.Body>
 					{#each credit.carryover_out as row (row.year)}
 						<Table.Row>
-							<Table.Cell class="whitespace-nowrap">{row.year} 年分</Table.Cell>
+							<Table.Cell class="whitespace-nowrap">{row.year}年分</Table.Cell>
 							<Table.Cell class="text-right tabular-nums"><Amount value={row.excess} /></Table.Cell>
 							<Table.Cell class="text-right tabular-nums">
 								<Amount value={row.income_margin} />

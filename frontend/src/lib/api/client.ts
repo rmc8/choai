@@ -30,7 +30,7 @@ async function sendRequest(
 		return await fetch(`${API_BASE}${path}`, init);
 	} catch (cause) {
 		const detail = cause instanceof Error ? cause.message : String(cause);
-		throw new Error(`API に接続できません: ${detail}`, { cause });
+		throw new Error(`APIに接続できません: ${detail}`, { cause });
 	}
 }
 

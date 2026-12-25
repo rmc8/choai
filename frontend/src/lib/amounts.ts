@@ -17,7 +17,7 @@ export function parseAmounts<K extends string>(
 		const raw = values[key].trim();
 		const value = raw === '' ? 0 : parseAmount(raw);
 		if (value === null) {
-			return { ok: false, message: `${labels[key]}は 0 以上の整数で入力してください` };
+			return { ok: false, message: `${labels[key]}は0以上の整数で入力してください` };
 		}
 		parsed[key] = value;
 	}
@@ -32,7 +32,7 @@ export function parseAmountField(
 	const text = raw.trim();
 	const value = text === '' ? 0 : parseAmount(text);
 	if (value === null) {
-		return { ok: false, message: `${label}は 0 以上の整数で入力してください` };
+		return { ok: false, message: `${label}は0以上の整数で入力してください` };
 	}
 	return { ok: true, value };
 }
@@ -46,7 +46,7 @@ export function parseOptionalAmountField(
 	if (text === '') return { ok: true, value: undefined };
 	const value = parseAmount(text);
 	if (value === null) {
-		return { ok: false, message: `${label}は 0 以上の整数で入力してください` };
+		return { ok: false, message: `${label}は0以上の整数で入力してください` };
 	}
 	return { ok: true, value };
 }

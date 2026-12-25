@@ -24,7 +24,7 @@ export function buildJournalInput(draft: JournalDraft): BuildResult {
 	for (const [index, line] of draft.lines.entries()) {
 		const amount = parseAmount(line.amount);
 		if (amount === null) {
-			return { ok: false, message: `${index + 1} 行目の金額を 0 以上の整数で入力してください` };
+			return { ok: false, message: `${index + 1}行目の金額を0以上の整数で入力してください` };
 		}
 		lines.push({
 			side: line.side,
@@ -73,5 +73,5 @@ export function summarizeJournalSnapshot(value: unknown): string {
 		'description' in value && typeof value.description === 'string' ? value.description : '';
 	const lineCount = 'lines' in value && Array.isArray(value.lines) ? value.lines.length : 0;
 	if (date === '' && description === '') return '—';
-	return `${date} ${description}（明細 ${lineCount} 行）`;
+	return `${date} ${description}（明細${lineCount}行）`;
 }

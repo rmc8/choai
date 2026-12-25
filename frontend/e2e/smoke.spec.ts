@@ -26,7 +26,7 @@ test('セットアップから仕訳登録・決算書表示まで通る', async
 	const yearDialog = page.getByRole('dialog');
 	await yearDialog.locator('#year').fill('2025');
 	await yearDialog.getByRole('button', { name: '作成' }).click();
-	await expect(page.getByRole('cell', { name: '2025 年分' })).toBeVisible();
+	await expect(page.getByRole('cell', { name: '2025年分' })).toBeVisible();
 
 	// 勘定科目
 	await page.goto('/accounts');
@@ -64,7 +64,7 @@ test('セットアップから仕訳登録・決算書表示まで通る', async
 	await page.goto('/reports?year=2025');
 	await page.getByRole('tab', { name: '損益計算書' }).click();
 	const pl = page.getByRole('tabpanel', { name: '損益計算書' });
-	await expect(pl.getByText('2025 年分 損益計算書')).toBeVisible();
+	await expect(pl.getByText('2025年分 損益計算書')).toBeVisible();
 	await expect(pl.getByRole('row', { name: /4001 売上/ })).toContainText('1,000');
 });
 

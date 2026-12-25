@@ -43,15 +43,15 @@
 	<Card.Header class="flex flex-row flex-wrap items-start justify-between gap-4">
 		<div class="flex flex-col gap-1">
 			<Card.Title class="font-serif text-lg font-semibold">
-				{mapping.tax_year} 年分 申告書の欄の割り当て
+				{mapping.tax_year}年分 申告書の欄の割り当て
 			</Card.Title>
 			<Card.Description>
-				確定申告書等作成コーナー・e-Tax への転記用サマリー（公式提出様式ではありません・入力/結果は保存していません）
+				確定申告書等作成コーナー・e-Taxへの転記用サマリー（公式提出様式ではありません・入力/結果は保存していません）
 			</Card.Description>
 		</div>
 		<Button type="button" variant="outline" size="sm" class="print:hidden" onclick={printSummary}>
 			<PrinterIcon data-icon="inline-start" />
-			印刷 / PDF で保存
+			印刷/PDFで保存
 		</Button>
 	</Card.Header>
 	<Card.Content class="flex flex-col gap-6">

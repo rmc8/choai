@@ -99,7 +99,7 @@
 							bind:value={dest}
 						/>
 						<Field.FieldDescription>
-							作成先はサーバー側の絶対パス。既存ファイルは上書きできません（409）。復元は CLI / オフライン手順で行います。
+							作成先はサーバー側の絶対パス。既存ファイルは上書きできません（409）。復元はCLI/オフライン手順で行います。
 						</Field.FieldDescription>
 					</Field.Field>
 				</Field.FieldGroup>
@@ -131,13 +131,13 @@
 		<Card.Header>
 			<Card.Title class="font-serif text-lg font-semibold">エクスポート</Card.Title>
 			<Card.Description>
-				サーバーから取得した JSON・CSV をそのまま保存します
+				サーバーから取得したJSON・CSVをそのまま保存します
 			</Card.Description>
 		</Card.Header>
 		<Card.Content class="flex flex-col gap-6">
 			<div class="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
 				<div class="flex flex-col gap-1">
-					<span class="text-sm font-medium">全テーブル JSON</span>
+					<span class="text-sm font-medium">全テーブルJSON</span>
 					<span class="text-muted-foreground font-mono text-xs">{EXPORT_JSON_FILENAME}</span>
 				</div>
 				<Button
@@ -149,7 +149,7 @@
 					{#if exportPending === 'json'}
 						<Spinner data-icon="inline-start" />
 					{/if}
-					JSON をダウンロード
+					JSONをダウンロード
 				</Button>
 			</div>
 
@@ -183,7 +183,7 @@
 					{#if exportPending === 'csv'}
 						<Spinner data-icon="inline-start" />
 					{/if}
-					CSV をダウンロード
+					CSVをダウンロード
 				</Button>
 			</div>
 

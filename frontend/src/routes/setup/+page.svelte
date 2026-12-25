@@ -41,7 +41,7 @@
 		</div>
 		<Card.Title class="font-serif text-lg font-semibold">接続設定</Card.Title>
 		<Card.Description>
-			アクセストークンを入力して choai に接続します。トークンはこのブラウザに保存されます
+			アクセストークンを入力してchoaiに接続します。トークンはこのブラウザに保存されます
 		</Card.Description>
 	</Card.Header>
 	<Card.Content>
@@ -55,7 +55,7 @@
 						autocomplete="off"
 						bind:value={token}
 						aria-invalid={error !== null}
-						placeholder="choai serve --token-file の内容"
+						placeholder="choai serve --token-fileの内容"
 					/>
 					<Field.FieldDescription>
 						choai serve --token-file &lt;path&gt; に保存されたトークンを貼り付けます。

@@ -17,11 +17,11 @@
 	}
 </script>
 
-<PageHeader title="データ管理" description="CSV 取込とバックアップ・エクスポート" />
+<PageHeader title="データ管理" description="CSV取込とバックアップ・エクスポート" />
 
 <Tabs.Root bind:value={tab} onValueChange={changeTab}>
 	<Tabs.List>
-		<Tabs.Trigger value="import">CSV 取込</Tabs.Trigger>
+		<Tabs.Trigger value="import">CSV取込</Tabs.Trigger>
 		<Tabs.Trigger value="backup">バックアップ・エクスポート</Tabs.Trigger>
 	</Tabs.List>
 	<Tabs.Content value="import" class="min-w-0">

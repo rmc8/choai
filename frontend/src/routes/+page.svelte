@@ -31,7 +31,7 @@
 						{/each}
 					</ul>
 					{#if issues.length > 10}
-						<p class="text-muted-foreground text-sm">ほか {issues.length - 10} 件</p>
+						<p class="text-muted-foreground text-sm">ほか{issues.length - 10}件</p>
 					{/if}
 				{/if}
 			</div>
@@ -70,7 +70,7 @@
 						<Table.Body>
 							{#each years as fiscalYear (fiscalYear.year)}
 								<Table.Row>
-									<Table.Cell class="font-medium">{fiscalYear.year} 年分</Table.Cell>
+									<Table.Cell class="font-medium">{fiscalYear.year}年分</Table.Cell>
 									<Table.Cell>
 										<span class="text-muted-foreground inline-flex items-center gap-2 text-sm">
 											<span
@@ -117,7 +117,7 @@
 			<Card.Header>
 				<Card.Title>よく使う操作</Card.Title>
 				{#if latestYear !== null}
-					<Card.Description>{latestYear} 年分</Card.Description>
+					<Card.Description>{latestYear}年分</Card.Description>
 				{/if}
 			</Card.Header>
 			<Card.Content class="gap-2">

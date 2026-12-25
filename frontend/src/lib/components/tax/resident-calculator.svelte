@@ -87,7 +87,7 @@
 					{ label: '住民税基本分（10%）', value: result.furusato.resident_basic_credit },
 					{ label: '住民税特例分（上限前）', value: result.furusato.resident_special_credit_raw },
 					{
-						label: '住民税特例分の上限（所得割 20%）',
+						label: '住民税特例分の上限（所得割20%）',
 						value: result.furusato.resident_special_credit_limit
 					},
 					{ label: '住民税特例分（控除額）', value: result.furusato.resident_special_credit },
@@ -167,7 +167,7 @@
 							class="text-right tabular-nums"
 							bind:value={humanDeductionDiff}
 						/>
-						<Field.FieldDescription>基礎控除差 50,000 円を含む</Field.FieldDescription>
+						<Field.FieldDescription>基礎控除差50,000円を含む</Field.FieldDescription>
 					</Field.Field>
 					<Field.Field>
 						<Field.FieldLabel for="resident-furusato">ふるさと納税額</Field.FieldLabel>
@@ -182,7 +182,7 @@
 					<Field.Field orientation="horizontal">
 						<Checkbox id="resident-per-capita" bind:checked={includePerCapitaTax} />
 						<Field.FieldLabel for="resident-per-capita">
-							均等割（4,000 円）と森林環境税（1,000 円）を含める
+							均等割（4,000円）と森林環境税（1,000円）を含める
 						</Field.FieldLabel>
 					</Field.Field>
 				</div>
@@ -210,7 +210,7 @@
 	<Card.Root class="min-w-0">
 		<Card.Header>
 			<Card.Title class="font-serif text-lg font-semibold">
-				{result.tax_year} 年分 住民税・ふるさと納税の計算結果
+				{result.tax_year}年分 住民税・ふるさと納税の計算結果
 			</Card.Title>
 			<Card.Description>入力・結果は保存していません</Card.Description>
 		</Card.Header>

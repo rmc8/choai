@@ -18,11 +18,11 @@ describe('parseAmounts', () => {
 	it('非数値・負数はラベル付きのメッセージで失敗する', () => {
 		expect(parseAmounts({ a: '金額 A' }, { a: 'abc' })).toEqual({
 			ok: false,
-			message: '金額 Aは 0 以上の整数で入力してください'
+			message: '金額 Aは0以上の整数で入力してください'
 		});
 		expect(parseAmounts({ a: '金額 A' }, { a: '-1' })).toEqual({
 			ok: false,
-			message: '金額 Aは 0 以上の整数で入力してください'
+			message: '金額 Aは0以上の整数で入力してください'
 		});
 	});
 });
@@ -36,7 +36,7 @@ describe('parseAmountField', () => {
 	it('非数値はメッセージを返す', () => {
 		expect(parseAmountField('手数料', '1.5')).toEqual({
 			ok: false,
-			message: '手数料は 0 以上の整数で入力してください'
+			message: '手数料は0以上の整数で入力してください'
 		});
 	});
 });
@@ -50,7 +50,7 @@ describe('parseOptionalAmountField', () => {
 	it('非数値はメッセージを返す', () => {
 		expect(parseOptionalAmountField('単価', 'x')).toEqual({
 			ok: false,
-			message: '単価は 0 以上の整数で入力してください'
+			message: '単価は0以上の整数で入力してください'
 		});
 	});
 });

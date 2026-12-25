@@ -91,7 +91,7 @@ test('証券台帳で口座・銘柄・取引・収益・RSU・繰越を登録�
 	await expect(dialog).toBeHidden();
 	const transactionRow = page.getByRole('row', { name: /VT バンガード・トータル・ワールド/ });
 	await expect(transactionRow).toContainText('1,205.00 USD');
-	await expect(transactionRow).toContainText('190,209 円');
+	await expect(transactionRow).toContainText('190,209円');
 
 	// 収益（USD）
 	await page.getByRole('tab', { name: '収益' }).click();
@@ -115,7 +115,7 @@ test('証券台帳で口座・銘柄・取引・収益・RSU・繰越を登録�
 
 	// RSU（USD）: 給与算入額用と取得費用用の FX を別々に入力する
 	await page.getByRole('tab', { name: 'RSU' }).click();
-	await page.getByRole('button', { name: 'RSU を作成' }).click();
+	await page.getByRole('button', { name: 'RSUを作成' }).click();
 	dialog = page.getByRole('dialog');
 	await dialog.locator('#securities-rsu-account').click();
 	await page.getByRole('option', { name: '特定口座（SBI）' }).click();
@@ -135,8 +135,8 @@ test('証券台帳で口座・銘柄・取引・収益・RSU・繰越を登録�
 	await expect(dialog).toBeHidden();
 	const rsuRow = page.getByRole('row', { name: /VT バンガード・トータル・ワールド/ });
 	await expect(rsuRow).toContainText('2,500.00 USD');
-	await expect(rsuRow).toContainText('362,500 円');
-	await expect(rsuRow).toContainText('363,000 円');
+	await expect(rsuRow).toContainText('362,500円');
+	await expect(rsuRow).toContainText('363,000円');
 
 	// 繰越: 登録・同じ年の更新・削除
 	await page.getByRole('tab', { name: '繰越' }).click();
@@ -144,11 +144,11 @@ test('証券台帳で口座・銘柄・取引・収益・RSU・繰越を登録�
 	await page.locator('#securities-loss-year').fill('2023');
 	await page.locator('#securities-loss-amount').fill('100000');
 	await lossForm.getByRole('button', { name: '登録・更新' }).click();
-	await expect(page.getByRole('cell', { name: '100,000 円' })).toBeVisible();
+	await expect(page.getByRole('cell', { name: '100,000円' })).toBeVisible();
 	await page.locator('#securities-loss-year').fill('2023');
 	await page.locator('#securities-loss-amount').fill('150000');
 	await lossForm.getByRole('button', { name: '登録・更新' }).click();
-	await expect(page.getByRole('cell', { name: '150,000 円' })).toBeVisible();
+	await expect(page.getByRole('cell', { name: '150,000円' })).toBeVisible();
 
 	const foreignForm = page.locator('form:has(#securities-foreign-year)');
 	await page.locator('#securities-foreign-year').fill('2024');
@@ -157,17 +157,17 @@ test('証券台帳で口座・銘柄・取引・収益・RSU・繰越を登録�
 	await page.locator('#securities-foreign-prefectural-margin').fill('3000');
 	await page.locator('#securities-foreign-municipal-margin').fill('3000');
 	await foreignForm.getByRole('button', { name: '登録・更新' }).click();
-	const foreignRow = page.getByRole('row', { name: /2024 年分/ });
-	await expect(foreignRow).toContainText('50,000 円');
-	await expect(foreignRow).toContainText('10,000 円');
+	const foreignRow = page.getByRole('row', { name: /2024年分/ });
+	await expect(foreignRow).toContainText('50,000円');
+	await expect(foreignRow).toContainText('10,000円');
 
 	await page
-		.getByRole('row', { name: /2023 年分/ })
+		.getByRole('row', { name: /2023年分/ })
 		.getByRole('button', { name: '削除' })
 		.click();
 	let alertDialog = page.getByRole('alertdialog');
 	await alertDialog.getByRole('button', { name: '削除する' }).click();
-	await expect(page.getByRole('cell', { name: '2023 年分' })).toHaveCount(0);
+	await expect(page.getByRole('cell', { name: '2023年分' })).toHaveCount(0);
 
 	// RSU を削除する
 	await page.getByRole('tab', { name: 'RSU' }).click();
