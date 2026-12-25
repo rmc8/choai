@@ -96,6 +96,11 @@ fn file_response(path: &Path, bytes: Vec<u8>, method: &Method) -> Response {
         builder = builder
             .header(header::CACHE_CONTROL, "no-cache")
             .header(header::CONTENT_SECURITY_POLICY, SPA_CSP);
+    } else if path
+        .to_str()
+        .is_some_and(|value| value.starts_with("_app/immutable/"))
+    {
+        builder = builder.header(header::CACHE_CONTROL, "public, max-age=31536000, immutable");
     }
     let body = if method == Method::HEAD {
         Body::empty()

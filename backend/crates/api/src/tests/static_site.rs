@@ -23,6 +23,12 @@ fn static_site() -> TempDir {
     std::fs::write(dir.path().join("index.html"), "<html>choai-spa</html>").unwrap();
     std::fs::create_dir_all(dir.path().join("assets")).unwrap();
     std::fs::write(dir.path().join("assets/app.js"), "console.log('choai');").unwrap();
+    std::fs::create_dir_all(dir.path().join("_app/immutable")).unwrap();
+    std::fs::write(
+        dir.path().join("_app/immutable/chunk.js"),
+        "console.log('hashed-asset-payload');\n".repeat(20),
+    )
+    .unwrap();
     dir
 }
 
@@ -75,6 +81,40 @@ async fn static_site_serves_spa_and_keeps_api_protected() {
             .is_some_and(|value| value.starts_with("text/javascript")),
         "js content-type"
     );
+
+    // ハッシュ付き不変アセットは長期キャッシュ。
+    let (status, headers, body) =
+        call(&router, "GET", "/_app/immutable/chunk.js", None, None).await;
+    assert_eq!(status, 200);
+    assert_eq!(
+        body,
+        json!("console.log('hashed-asset-payload');\n".repeat(20))
+    );
+    assert_eq!(
+        headers
+            .get(header::CACHE_CONTROL)
+            .and_then(|value| value.to_str().ok()),
+        Some("public, max-age=31536000, immutable")
+    );
+
+    // Accept-Encoding: gzip で圧縮される。
+    let request = Request::builder()
+        .method("GET")
+        .uri("/_app/immutable/chunk.js")
+        .header(header::ACCEPT_ENCODING, "gzip")
+        .body(Body::empty())
+        .unwrap();
+    let response = router.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), 200);
+    assert_eq!(
+        response
+            .headers()
+            .get(header::CONTENT_ENCODING)
+            .and_then(|value| value.to_str().ok()),
+        Some("gzip")
+    );
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    assert!(!bytes.is_empty());
 
     // SPA の未知パスは index.html へフォールバック（末尾スラッシュも同様）。
     let (status, _, body) = call(&router, "GET", "/dashboard/settings", None, None).await;

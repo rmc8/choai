@@ -11,9 +11,12 @@ importers:
       '@fontsource-variable/noto-sans-jp':
         specifier: ^5.3.2
         version: 5.3.2
-      '@fontsource-variable/noto-serif-jp':
+      '@fontsource/ibm-plex-mono':
         specifier: ^5.3.2
         version: 5.3.2
+      '@fontsource/shippori-mincho':
+        specifier: ^5.3.1
+        version: 5.3.1
     devDependencies:
       '@eslint/js':
         specifier: ^10.0.1
@@ -156,8 +159,11 @@ packages:
   '@fontsource-variable/noto-sans-jp@5.3.2':
     resolution: {integrity: sha512-cTSTDvPrhRmsn1Ks55chkQ364Tem6a0MVrFhgscMPf62CP6+vK27s3mLSZMyB0hwte7HafZ+g1EBtltPZGaJIA==}
 
-  '@fontsource-variable/noto-serif-jp@5.3.2':
-    resolution: {integrity: sha512-WS2yK5Em+pdX4omFmg81VdJwNe6tstdddYFX2tZDF80sFuGa5TEspIUhPpIbQDwEkcdJuanMf0WcoxKLipEBnw==}
+  '@fontsource/ibm-plex-mono@5.3.2':
+    resolution: {integrity: sha512-FTiS2Eikv25AeMo5qslJhEAV4VWzREQE37VzgXCd3ekccNCGaegEhJdj+rPTvAIxNbshImF1GzOcLFQR9d6T/w==}
+
+  '@fontsource/shippori-mincho@5.3.1':
+    resolution: {integrity: sha512-DaXHjE31B2TG8iuP7iW/RxwpzAa2pcPOQ6VHJDGkRIETO3gw5aLOHycL2Va1Kdft9t5TUyeBQqdrnjQK/57Ebw==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -1439,7 +1445,9 @@ snapshots:
 
   '@fontsource-variable/noto-sans-jp@5.3.2': {}
 
-  '@fontsource-variable/noto-serif-jp@5.3.2': {}
+  '@fontsource/ibm-plex-mono@5.3.2': {}
+
+  '@fontsource/shippori-mincho@5.3.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

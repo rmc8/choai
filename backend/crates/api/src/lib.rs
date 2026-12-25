@@ -349,6 +349,7 @@ pub fn router_with_options(state: ApiState, options: RouterOptions) -> Router {
             state.clone(),
             auth::require_bearer,
         ))
+        .layer(tower_http::compression::CompressionLayer::new())
         .with_state(state)
 }
 
