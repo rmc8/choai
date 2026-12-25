@@ -1,7 +1,8 @@
 //! `choai` の HTTP API（axum, `/v1`）。
 //!
 //! Bearer トークン認証、エラー封筒、会計年度・勘定科目・仕訳・監査ログ・決算書の
-//! エンドポイントを提供する。SPA 配信・TLS・バインド・トークン読み込みは `runtime` の責務。
+//! エンドポイントを提供する。SPA 配信（`--static-dir`）・`/mcp` の任意マウント
+//! （`--mcp-http`）をここで行い、TLS・バインド・トークン読み込みは `runtime` の責務。
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
@@ -17,11 +18,13 @@ mod fx_handlers;
 mod handlers;
 pub mod securities_dto;
 mod securities_handlers;
+mod static_site;
 pub mod tax_dto;
 mod tax_handlers;
 #[cfg(test)]
 mod tests;
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use axum::Router;
@@ -97,6 +100,8 @@ pub struct ApiState {
     pub db: Arc<Db>,
     /// API 設定。
     pub config: Arc<ApiConfig>,
+    /// SPA の静的ファイルを配信するディレクトリ（設定時のみ非 API の GET を公開）。
+    pub static_site: Option<Arc<PathBuf>>,
 }
 
 impl ApiState {
@@ -106,8 +111,30 @@ impl ApiState {
         Self {
             db,
             config: Arc::new(config),
+            static_site: None,
         }
     }
+
+    /// SPA の静的ファイル配信ディレクトリを設定する。
+    #[must_use]
+    pub fn with_static_site(mut self, dir: PathBuf) -> Self {
+        self.static_site = Some(Arc::new(dir));
+        self
+    }
+}
+
+/// ルーターのオプション（`choai serve` から指定）。
+#[derive(Debug, Clone, Default)]
+pub struct RouterOptions {
+    /// SPA のビルド成果物ディレクトリ。`Some` のとき非 API の GET を認証なしで返す。
+    pub static_dir: Option<PathBuf>,
+    /// `/mcp` に Streamable HTTP をマウントするか。
+    pub mcp_http: bool,
+}
+
+/// API として認証対象にするパスか（`/v1/*` と `/mcp`）。
+pub(crate) fn is_api_path(path: &str) -> bool {
+    path == "/v1" || path.starts_with("/v1/") || path == "/mcp" || path.starts_with("/mcp/")
 }
 
 fn import_routes() -> Router<ApiState> {
@@ -245,16 +272,34 @@ fn securities_routes() -> Router<ApiState> {
         )
 }
 
-/// ルーターを構築する。`/healthz` 以外のすべてのパスが Bearer 認証の対象。
+/// ルーターを構築する。既定（静的配信なし・`/mcp` なし）では `/healthz` 以外のすべてのパスが
+/// Bearer 認証の対象。
 pub fn router(state: ApiState) -> Router {
-    Router::new()
+    router_with_options(state, RouterOptions::default())
+}
+
+/// ルーターをオプション付きで構築する。
+pub fn router_with_options(state: ApiState, options: RouterOptions) -> Router {
+    let state = match options.static_dir {
+        Some(dir) => state.with_static_site(dir),
+        None => state,
+    };
+    let has_static = state.static_site.is_some();
+    let mut app = Router::new()
         .route("/healthz", get(handlers::healthz))
         .merge(ledger_routes())
         .merge(securities_routes())
         .merge(filing_fx_backup_routes())
-        .merge(import_routes())
-        .fallback(handlers::fallback)
-        .layer(DefaultBodyLimit::max(BODY_LIMIT))
+        .merge(import_routes());
+    if options.mcp_http {
+        app = app.route_service("/mcp", choai_mcp::http_service(Arc::clone(&state.db)));
+    }
+    let app = if has_static {
+        app.fallback(static_site::fallback)
+    } else {
+        app.fallback(handlers::fallback)
+    };
+    app.layer(DefaultBodyLimit::max(BODY_LIMIT))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             auth::require_bearer,
@@ -269,4 +314,17 @@ pub fn router(state: ApiState) -> Router {
 /// サーバーの起動・実行に失敗したとき。
 pub async fn serve(listener: tokio::net::TcpListener, state: ApiState) -> std::io::Result<()> {
     axum::serve(listener, router(state)).await
+}
+
+/// オプション付きのルーターを `listener` で配信する。終了まで戻らない。
+///
+/// # Errors
+///
+/// サーバーの起動・実行に失敗したとき。
+pub async fn serve_with_options(
+    listener: tokio::net::TcpListener,
+    state: ApiState,
+    options: RouterOptions,
+) -> std::io::Result<()> {
+    axum::serve(listener, router_with_options(state, options)).await
 }

@@ -15,6 +15,7 @@ mod filing;
 mod fx;
 mod imports;
 mod securities;
+mod static_site;
 mod tax;
 
 use std::sync::Arc;

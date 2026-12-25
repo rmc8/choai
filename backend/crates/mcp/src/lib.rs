@@ -9,7 +9,10 @@
 pub mod dto;
 mod envelope;
 mod error;
+mod http;
 mod tools;
+
+pub use http::http_service;
 
 use std::sync::Arc;
 

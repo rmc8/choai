@@ -1,0 +1,10 @@
+.git
+.github
+.ignore
+backend/target
+frontend/node_modules
+**/node_modules
+**/.svelte-kit
+**/*.db
+**/*.db-wal
+**/*.db-shm

@@ -11,11 +11,12 @@ workspace = true
 axum = "0.8"
 base64 = "0.22"
 choai-core = { path = "../core" }
+choai-mcp = { path = "../mcp" }
 choai-store = { path = "../store" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
-tokio = { version = "1", features = ["net", "rt", "macros"] }
+tokio = { version = "1", features = ["fs", "net", "rt", "macros"] }
 
 [dev-dependencies]
 http-body-util = "0.1"

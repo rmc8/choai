@@ -14,7 +14,11 @@ pub(crate) async fn require_bearer(
     request: Request,
     next: Next,
 ) -> Response {
-    if request.uri().path() == "/healthz" {
+    let path = request.uri().path();
+    if path == "/healthz" {
+        return next.run(request).await;
+    }
+    if state.static_site.is_some() && !crate::is_api_path(path) {
         return next.run(request).await;
     }
     let provided = request
