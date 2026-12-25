@@ -7,8 +7,13 @@
 #![deny(missing_docs)]
 
 mod auth;
+mod backup_handlers;
 pub mod dto;
 pub mod error;
+pub mod filing_dto;
+mod filing_handlers;
+pub mod fx_dto;
+mod fx_handlers;
 mod handlers;
 pub mod securities_dto;
 mod securities_handlers;
@@ -112,6 +117,20 @@ fn import_routes() -> Router<ApiState> {
         .route("/v1/import/sources", get(handlers::list_import_sources))
         .route("/v1/import/sources/{id}", get(handlers::get_import_source))
         .layer(DefaultBodyLimit::max(IMPORT_BODY_LIMIT))
+}
+
+fn filing_fx_backup_routes() -> Router<ApiState> {
+    Router::new()
+        .route("/v1/filing/mapping", post(filing_handlers::mapping))
+        .route(
+            "/v1/fx/rates",
+            get(fx_handlers::list_fx_rates).post(fx_handlers::create_fx_rate),
+        )
+        .route("/v1/fx/rates/lookup", get(fx_handlers::lookup_fx_rate))
+        .route("/v1/fx/convert", post(fx_handlers::convert_fx))
+        .route("/v1/backup", post(backup_handlers::create_backup))
+        .route("/v1/export/json", get(backup_handlers::export_json))
+        .route("/v1/export/csv", get(backup_handlers::export_csv))
 }
 
 fn ledger_routes() -> Router<ApiState> {
@@ -232,6 +251,7 @@ pub fn router(state: ApiState) -> Router {
         .route("/healthz", get(handlers::healthz))
         .merge(ledger_routes())
         .merge(securities_routes())
+        .merge(filing_fx_backup_routes())
         .merge(import_routes())
         .fallback(handlers::fallback)
         .layer(DefaultBodyLimit::max(BODY_LIMIT))

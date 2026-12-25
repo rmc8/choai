@@ -3,9 +3,9 @@
 use axum::Json;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use choai_core::LedgerError;
 use choai_core::securities::SecuritiesError;
 use choai_core::tax::TaxError;
+use choai_core::{FilingError, FxError, LedgerError};
 use choai_store::StoreError;
 use serde_json::Value;
 
@@ -142,6 +142,24 @@ impl From<SecuritiesError> for ApiError {
     }
 }
 
+impl From<FilingError> for ApiError {
+    fn from(value: FilingError) -> Self {
+        Self::Validation {
+            message: value.to_string(),
+            details: None,
+        }
+    }
+}
+
+impl From<FxError> for ApiError {
+    fn from(value: FxError) -> Self {
+        Self::Validation {
+            message: value.to_string(),
+            details: None,
+        }
+    }
+}
+
 impl From<StoreError> for ApiError {
     fn from(value: StoreError) -> Self {
         match value {
@@ -181,42 +199,77 @@ impl From<StoreError> for ApiError {
                 details: None,
             },
             StoreError::Ledger(error) => Self::from(error),
-            StoreError::Securities(error) => Self::from(error),
             StoreError::Tax(error) => Self::from(error),
-            StoreError::SecuritiesAccountNotFound(id) => {
-                Self::NotFound(format!("証券口座が見つかりません: {id}"))
-            }
-            StoreError::SecuritiesInstrumentNotFound(id) => {
-                Self::NotFound(format!("銘柄が見つかりません: {id}"))
-            }
-            StoreError::SecuritiesTransactionNotFound(id) => {
-                Self::NotFound(format!("証券取引が見つかりません: {id}"))
-            }
-            StoreError::SecuritiesIncomeNotFound(id) => {
-                Self::NotFound(format!("証券収益が見つかりません: {id}"))
-            }
-            StoreError::SecuritiesRsuVestNotFound(id) => {
-                Self::NotFound(format!("RSU 受給が見つかりません: {id}"))
-            }
-            StoreError::SecuritiesCarryoverNotFound(year) => {
-                Self::NotFound(format!("繰越損失の残高が見つかりません: {year}"))
-            }
-            StoreError::ForeignTaxCarryoverNotFound(year) => {
-                Self::NotFound(format!("外国税額控除の繰越残高が見つかりません: {year}"))
-            }
-            StoreError::SecuritiesAccountAlreadyExists(key) => {
-                Self::Conflict(format!("証券口座は既に存在します: {key}"))
-            }
-            StoreError::SecuritiesAccountInUse(id) => {
-                Self::Conflict(format!("証券口座は使用中です: {id}"))
-            }
-            StoreError::SecuritiesInstrumentAlreadyExists(key) => {
-                Self::Conflict(format!("銘柄は既に存在します: {key}"))
-            }
-            StoreError::SecuritiesInstrumentInUse(id) => {
-                Self::Conflict(format!("銘柄は使用中です: {id}"))
-            }
-            _ => Self::Internal,
+            other => store_error_domain(other),
         }
+    }
+}
+
+fn store_error_domain(value: StoreError) -> ApiError {
+    match value {
+        StoreError::Securities(error) => ApiError::from(error),
+        StoreError::SecuritiesAccountNotFound(id) => {
+            ApiError::NotFound(format!("証券口座が見つかりません: {id}"))
+        }
+        StoreError::SecuritiesInstrumentNotFound(id) => {
+            ApiError::NotFound(format!("銘柄が見つかりません: {id}"))
+        }
+        StoreError::SecuritiesTransactionNotFound(id) => {
+            ApiError::NotFound(format!("証券取引が見つかりません: {id}"))
+        }
+        StoreError::SecuritiesIncomeNotFound(id) => {
+            ApiError::NotFound(format!("証券収益が見つかりません: {id}"))
+        }
+        StoreError::SecuritiesRsuVestNotFound(id) => {
+            ApiError::NotFound(format!("RSU 受給が見つかりません: {id}"))
+        }
+        StoreError::SecuritiesCarryoverNotFound(year) => {
+            ApiError::NotFound(format!("繰越損失の残高が見つかりません: {year}"))
+        }
+        StoreError::ForeignTaxCarryoverNotFound(year) => {
+            ApiError::NotFound(format!("外国税額控除の繰越残高が見つかりません: {year}"))
+        }
+        StoreError::SecuritiesAccountAlreadyExists(key) => {
+            ApiError::Conflict(format!("証券口座は既に存在します: {key}"))
+        }
+        StoreError::SecuritiesAccountInUse(id) => {
+            ApiError::Conflict(format!("証券口座は使用中です: {id}"))
+        }
+        StoreError::SecuritiesInstrumentAlreadyExists(key) => {
+            ApiError::Conflict(format!("銘柄は既に存在します: {key}"))
+        }
+        StoreError::SecuritiesInstrumentInUse(id) => {
+            ApiError::Conflict(format!("銘柄は使用中です: {id}"))
+        }
+        StoreError::Fx(error) => ApiError::from(error),
+        StoreError::RateConflict {
+            rate_date,
+            kind,
+            source_id,
+        } => ApiError::Conflict(format!(
+            "為替レートが競合しています: {rate_date} ({kind}, {source_id})"
+        )),
+        StoreError::BackupDestinationExists(path) => ApiError::Conflict(format!(
+            "バックアップ先に既にファイルがあります: {}",
+            path.display()
+        )),
+        StoreError::InvalidPath(path) => {
+            ApiError::BadRequest(format!("パスが不正です: {}", path.display()))
+        }
+        StoreError::UnknownTable(table) => {
+            ApiError::BadRequest(format!("テーブルが見つかりません: {table}"))
+        }
+        StoreError::InvalidTableName(table) => {
+            ApiError::BadRequest(format!("テーブル名が不正です: {table}"))
+        }
+        StoreError::UnsupportedValue {
+            table,
+            column,
+            kind,
+        } => ApiError::Validation {
+            message: format!("エクスポートできない値種別です: {table}.{column} ({kind})"),
+            details: None,
+        },
+        _ => ApiError::Internal,
     }
 }

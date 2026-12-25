@@ -45,7 +45,7 @@ pub(crate) fn json_body<T>(payload: Result<Json<T>, JsonRejection>) -> Result<T,
     })
 }
 
-fn query_params<T>(params: Result<Query<T>, QueryRejection>) -> Result<T, ApiError> {
+pub(crate) fn query_params<T>(params: Result<Query<T>, QueryRejection>) -> Result<T, ApiError> {
     params.map(|Query(value)| value).map_err(|err| {
         ApiError::BadRequest(format!("クエリパラメータが不正です: {}", err.body_text()))
     })

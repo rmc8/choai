@@ -343,12 +343,11 @@ pub(crate) async fn delete_foreign_tax_carryover(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// 年分の証券税額を計算する（保存済みレコードから）。
-pub(crate) async fn calculate_securities_tax(
-    State(state): State<ApiState>,
-    payload: Result<Json<SecuritiesTaxRequest>, JsonRejection>,
-) -> Result<Json<SecuritiesTaxResultDto>, ApiError> {
-    let request = json_body(payload)?;
+/// DB の証券レコードから年分の証券税額を計算する（`/v1/tax/securities` と filing で共有）。
+pub(crate) fn calculate_securities_tax_from_db(
+    state: &ApiState,
+    request: &SecuritiesTaxRequest,
+) -> Result<ListedSecuritiesTaxResult, ApiError> {
     let tax_year = to_tax_year(request.tax_year, "tax_year")?;
     let accounts = state.db.list_securities_accounts()?;
     let instruments = state.db.list_securities_instruments()?;
@@ -371,7 +370,16 @@ pub(crate) async fn calculate_securities_tax(
         dividend_method,
         carryover_losses: &carryovers,
     };
-    let result: ListedSecuritiesTaxResult = calculate_listed_securities_tax(&input)?;
+    Ok(calculate_listed_securities_tax(&input)?)
+}
+
+/// 年分の証券税額を計算する（保存済みレコードから）。
+pub(crate) async fn calculate_securities_tax(
+    State(state): State<ApiState>,
+    payload: Result<Json<SecuritiesTaxRequest>, JsonRejection>,
+) -> Result<Json<SecuritiesTaxResultDto>, ApiError> {
+    let request = json_body(payload)?;
+    let result = calculate_securities_tax_from_db(&state, &request)?;
     Ok(Json(SecuritiesTaxResultDto::from_result(result)))
 }
 
