@@ -97,6 +97,38 @@ fn golden_reiwa8() {
 }
 
 #[test]
+fn golden_income_seven_million_tax() {
+    let mut input = minimal_input(2025);
+    // 合計所得 7,580,000（基礎控除 580,000）→ 課税所得 7,000,000。
+    input.misc_income = Yen::new(7_580_000);
+    let result = calculate_income_tax(&input).unwrap();
+    assert_eq!(result.deductions.basic, Yen::new(580_000));
+    assert_eq!(result.taxable_income, Yen::new(7_000_000));
+    assert_eq!(result.marginal_rate_percent, 23);
+    // 7,000,000 * 23% - 636,000 = 974,000。
+    assert_eq!(result.base_income_tax, Yen::new(974_000));
+    // 974,000 * 21 / 1000 = 20,454。
+    assert_eq!(result.reconstruction_tax, Yen::new(20_454));
+    // 994,454 -> 994,400。
+    assert_eq!(result.total_tax, Yen::new(994_400));
+    assert_eq!(result.filing_tax, Yen::new(994_400));
+}
+
+#[test]
+fn taxable_income_floors_after_deductions() {
+    let mut input = minimal_input(2025);
+    // 事業収入 1,234,567 - 基礎控除 950,000 - 社会保険 10,000 = 274,567 ->
+    // 課税所得 274,000。
+    input.business_revenue = Yen::new(1_234_567);
+    input.social_insurance = Yen::new(10_000);
+    let result = calculate_income_tax(&input).unwrap();
+    assert_eq!(result.deductions.basic, Yen::new(950_000));
+    assert_eq!(result.taxable_income, Yen::new(274_000));
+    assert_eq!(result.base_income_tax, Yen::new(13_700));
+    assert_eq!(result.reconstruction_tax, Yen::new(287));
+}
+
+#[test]
 fn result_has_sources_assumptions_and_disclaimer() {
     let result = calculate_income_tax(&golden_input(2025)).unwrap();
     assert_ne!(result.sources.len(), 0);

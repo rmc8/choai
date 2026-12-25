@@ -82,6 +82,7 @@ fn life_insurance_new_contract_boundaries() {
         (20_001, 20_001),
         (20_002, 20_001),
         (40_000, 30_000),
+        (40_001, 30_001),
         (80_000, 40_000),
         (100_000, 40_000),
     ];
@@ -105,6 +106,7 @@ fn life_insurance_old_contract_boundaries() {
         (0, 0),
         (25_000, 25_000),
         (50_000, 37_500),
+        (50_001, 37_501),
         (100_000, 50_000),
         (200_000, 50_000),
     ];
@@ -180,6 +182,21 @@ fn reiwa8_childcare_special_expands_general_new() {
             "paid {paid}"
         );
     }
+}
+
+#[test]
+fn reiwa8_childcare_special_combines_new_and_old() {
+    let rules = rules(2026);
+    // 新 120,000 -> 60,000（特例）、旧 70,000 -> 35,000。合算は 60,000 で頭打ち。
+    let mut paid = no_life_insurance();
+    paid.general_new = Yen::new(120_000);
+    paid.general_old = Yen::new(70_000);
+    assert_eq!(
+        rules
+            .life_insurance_deduction(&paid, LifeInsuranceSpecial::DependentUnder23)
+            .unwrap(),
+        Yen::new(60_000)
+    );
 }
 
 #[test]
@@ -274,6 +291,12 @@ fn medical_normal_boundaries() {
     assert_eq!(
         medical_deduction(Yen::new(1_000_000), &input).unwrap(),
         Yen::new(250_000)
+    );
+    // 所得 1,400,000・支払 90,000・補てん 10,000: 80,000 - 70,000 = 10,000。
+    let low = medical(90_000, 10_000, 0, MedicalMethod::Normal);
+    assert_eq!(
+        medical_deduction(Yen::new(1_400_000), &low).unwrap(),
+        Yen::new(10_000)
     );
     // 所得 0 は下限 0。
     assert_eq!(
