@@ -7,6 +7,8 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+pub mod assets_dto;
+mod assets_handlers;
 mod auth;
 mod backup_handlers;
 pub mod dto;
@@ -161,6 +163,32 @@ fn filing_fx_backup_routes() -> Router<ApiState> {
         .route("/v1/export/csv", get(backup_handlers::export_csv))
 }
 
+fn assets_routes() -> Router<ApiState> {
+    Router::new()
+        .route(
+            "/v1/assets",
+            get(assets_handlers::list_assets).post(assets_handlers::create_asset),
+        )
+        .route(
+            "/v1/assets/{id}",
+            get(assets_handlers::get_asset)
+                .put(assets_handlers::update_asset)
+                .delete(assets_handlers::delete_asset),
+        )
+        .route(
+            "/v1/assets/{id}/schedule",
+            get(assets_handlers::asset_schedule),
+        )
+        .route(
+            "/v1/depreciation/posts",
+            get(assets_handlers::list_depreciation_posts),
+        )
+        .route(
+            "/v1/depreciation/post",
+            post(assets_handlers::post_depreciation),
+        )
+}
+
 fn ledger_routes() -> Router<ApiState> {
     Router::new()
         .route(
@@ -289,6 +317,7 @@ pub fn router_with_options(state: ApiState, options: RouterOptions) -> Router {
     let mut app = Router::new()
         .route("/healthz", get(handlers::healthz))
         .merge(ledger_routes())
+        .merge(assets_routes())
         .merge(securities_routes())
         .merge(filing_fx_backup_routes())
         .merge(import_routes());

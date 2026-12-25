@@ -20,7 +20,7 @@ use crate::error::ApiError;
 
 #[derive(Deserialize)]
 pub(crate) struct FiscalYearQuery {
-    fiscal_year: i32,
+    pub(crate) fiscal_year: i32,
 }
 
 #[derive(Deserialize)]

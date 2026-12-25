@@ -172,6 +172,9 @@ impl From<StoreError> for ApiError {
             StoreError::JournalNotFound(id) => {
                 Self::NotFound(format!("仕訳が見つかりません: {id}"))
             }
+            StoreError::AssetNotFound(id) => {
+                Self::NotFound(format!("固定資産が見つかりません: {id}"))
+            }
             StoreError::FiscalYearAlreadyExists(year) => {
                 Self::Conflict(format!("会計年度は既に存在します: {year}"))
             }
@@ -184,6 +187,16 @@ impl From<StoreError> for ApiError {
             StoreError::AccountInUse(code) => {
                 Self::Conflict(format!("勘定科目は使用中です: {code}"))
             }
+            StoreError::AssetPosted(id) => {
+                Self::Conflict(format!("固定資産に記帳済みの償却費があります: {id}"))
+            }
+            StoreError::AssetInUse(id) => Self::Conflict(format!("固定資産は使用中です: {id}")),
+            StoreError::DepreciationConflict {
+                asset_id,
+                fiscal_year,
+            } => Self::Conflict(format!(
+                "減価償却費が競合しています: asset_id={asset_id}, fiscal_year={fiscal_year}"
+            )),
             StoreError::DuplicateContentHash(hash) => {
                 Self::Conflict(format!("同じ content_hash の仕訳が既に存在します: {hash}"))
             }
