@@ -1,6 +1,6 @@
 //! `choai` コマンドラインインターフェース。
 //!
-//! 本ゲートでは帳簿の照合 `choai verify` のみを提供する。
+//! `choai verify`（帳簿の照合）と `choai mcp`（MCP サーバーの stdio 起動）を提供する。
 
 use std::ffi::OsString;
 use std::fmt;
@@ -14,18 +14,20 @@ use choai_store::Db;
 const USAGE: &str = "\
 使い方:
   choai verify --db <path> [--json]
+  choai mcp --db <path>
   choai --help | -h
 
 サブコマンド:
   verify    帳簿の整合を検査する
+  mcp       MCP サーバーを stdio で起動する
 
 オプション:
   --db <path>  既存の SQLite データベースのパス（必須）
-  --json       検査結果を JSON で出力する
+  --json       検査結果を JSON で出力する（verify のみ）
   -h, --help   このヘルプを表示する
 
 終了コード:
-  0  問題なし
+  0  問題なし（mcp は正常終了）
   1  検査で問題を検出
   2  引数不正・ファイル不在・実行エラー
 ";
@@ -65,6 +67,10 @@ struct VerifyArgs {
     json: bool,
 }
 
+struct McpArgs {
+    db: PathBuf,
+}
+
 fn main() -> ExitCode {
     match run(std::env::args_os().skip(1)) {
         Ok(code) => code,
@@ -88,16 +94,22 @@ fn run(args: impl Iterator<Item = OsString>) -> Result<ExitCode, CliError> {
         write_stdout(USAGE)?;
         return Ok(ExitCode::SUCCESS);
     }
-    if command != "verify" {
-        return Err(CliError::usage(format!(
+    match command.to_string_lossy().as_ref() {
+        "verify" => {
+            let parsed = parse_verify_args(&args[1..])?;
+            match verify(&parsed) {
+                Ok(found_issues) => Ok(ExitCode::from(u8::from(found_issues))),
+                Err(err) => Err(err),
+            }
+        }
+        "mcp" => {
+            let parsed = parse_mcp_args(&args[1..])?;
+            run_mcp(&parsed)
+        }
+        _ => Err(CliError::usage(format!(
             "未知のサブコマンドです: {}",
             command.to_string_lossy()
-        )));
-    }
-    let parsed = parse_verify_args(&args[1..])?;
-    match verify(&parsed) {
-        Ok(found_issues) => Ok(ExitCode::from(u8::from(found_issues))),
-        Err(err) => Err(err),
+        ))),
     }
 }
 
@@ -130,6 +142,49 @@ fn parse_verify_args(args: &[OsString]) -> Result<VerifyArgs, CliError> {
     }
     let db = db.ok_or_else(|| CliError::usage("--db <path> が必須です"))?;
     Ok(VerifyArgs { db, json })
+}
+
+fn parse_mcp_args(args: &[OsString]) -> Result<McpArgs, CliError> {
+    let mut db: Option<PathBuf> = None;
+    let mut index = 0;
+    while index < args.len() {
+        let arg = &args[index];
+        if arg == "--help" || arg == "-h" {
+            return Err(CliError::usage("ヘルプは `choai --help` で表示します"));
+        }
+        if arg == "--db" {
+            let Some(value) = args.get(index + 1) else {
+                return Err(CliError::usage("--db にはパスが必要です"));
+            };
+            db = Some(PathBuf::from(value));
+            index += 2;
+            continue;
+        }
+        return Err(CliError::usage(format!(
+            "未知の引数です: {}",
+            arg.to_string_lossy()
+        )));
+    }
+    let db = db.ok_or_else(|| CliError::usage("--db <path> が必須です"))?;
+    Ok(McpArgs { db })
+}
+
+fn run_mcp(args: &McpArgs) -> Result<ExitCode, CliError> {
+    if !args.db.is_file() {
+        return Err(CliError::new(format!(
+            "データベースファイルが見つかりません: {}",
+            args.db.display()
+        )));
+    }
+    let db = Db::open(&args.db).map_err(|err| {
+        CliError::new(format!(
+            "データベースを開けません ({}): {err}",
+            args.db.display()
+        ))
+    })?;
+    choai_mcp::run_stdio(db)
+        .map_err(|err| CliError::new(format!("MCP サーバーを実行できません: {err}")))?;
+    Ok(ExitCode::SUCCESS)
 }
 
 fn verify(args: &VerifyArgs) -> Result<bool, CliError> {

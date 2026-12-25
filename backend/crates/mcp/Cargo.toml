@@ -1,0 +1,20 @@
+[package]
+name = "choai-mcp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+choai-core = { path = "../core" }
+choai-store = { path = "../store" }
+rmcp = { version = "3.17", default-features = false, features = ["base64", "macros", "server", "transport-io"] }
+schemars = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "macros"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

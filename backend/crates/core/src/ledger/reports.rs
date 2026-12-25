@@ -349,10 +349,10 @@ pub fn general_ledger(
     opening: Option<&OpeningBalance>,
     journals: &[Journal],
 ) -> Result<GeneralLedger, LedgerError> {
-    if let Some(balance) = opening {
-        if balance.account_code != account.code {
-            return Err(LedgerError::AccountNotFound(balance.account_code.clone()));
-        }
+    if let Some(balance) = opening
+        && balance.account_code != account.code
+    {
+        return Err(LedgerError::AccountNotFound(balance.account_code.clone()));
     }
     let mut running = match opening {
         Some(balance) => balance.signed()?,
