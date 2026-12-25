@@ -164,6 +164,10 @@ pub(crate) async fn fallback(State(state): State<ApiState>, method: Method, uri:
     }
 }
 
+/// 要求パスの末尾が拡張子を持つ静的アセットか。拡張子付きの未発見パスは SPA の
+/// `index.html` ではなく 404 を返す（古いハッシュ付き JS の MIME エラーを避ける）。
+fn looks_like_asset(path: &str) -> bool {
     path.rsplit('/')
         .next()
         .is_some_and(|last| last.contains('.'))
+}
