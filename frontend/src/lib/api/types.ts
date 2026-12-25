@@ -801,3 +801,82 @@ export interface ImportRowError {
 export interface BackupCreated {
 	path: string;
 }
+
+// ---- 固定資産台帳・減価償却（/v1/assets・/v1/depreciation） ----
+
+export type AssetClass =
+	| 'building'
+	| 'building_equipment'
+	| 'structure'
+	| 'machinery'
+	| 'tools_fixtures'
+	| 'vehicles'
+	| 'intangible'
+	| 'other';
+
+export type DepreciationMethod = 'straight_line' | 'declining_balance';
+
+export type ExpensePolicy = 'depreciable' | 'immediate_expense' | 'small_business_special';
+
+export interface NewFixedAsset {
+	name: string;
+	class: AssetClass;
+	acquisition_date: string;
+	service_start_date: string;
+	acquisition_cost: number;
+	useful_life_years?: number;
+	method?: DepreciationMethod;
+	policy: ExpensePolicy;
+	is_short_life: boolean;
+	is_for_leasing: boolean;
+	asset_account_code: string;
+	accumulated_depreciation_account_code?: string;
+	depreciation_expense_account_code: string;
+}
+
+export interface FixedAsset {
+	id: number;
+	name: string;
+	class: AssetClass;
+	acquisition_date: string;
+	service_start_date: string;
+	acquisition_cost: number;
+	useful_life_years: number | null;
+	method: DepreciationMethod | null;
+	policy: ExpensePolicy;
+	is_short_life: boolean;
+	is_for_leasing: boolean;
+	asset_account_code: string;
+	accumulated_depreciation_account_code: string | null;
+	depreciation_expense_account_code: string;
+}
+
+export interface DepreciationEntry {
+	asset_id: number;
+	fiscal_year: number;
+	opening_book_value: number;
+	depreciation: number;
+	closing_book_value: number;
+	months_used: number;
+	method_applied: DepreciationMethod | null;
+	switched_to_revised: boolean;
+	policy: ExpensePolicy;
+}
+
+export interface DepreciationPost {
+	entry: DepreciationEntry;
+	journal_id: number | null;
+}
+
+export interface PostedDepreciation {
+	asset_id: number;
+	fiscal_year: number;
+	journal_id: number;
+	depreciation: number;
+}
+
+export interface DepreciationPostSummary {
+	posted: PostedDepreciation[];
+	skipped: number;
+	total_depreciation: number;
+}

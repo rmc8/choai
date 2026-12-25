@@ -5,6 +5,7 @@
 	import CalendarIcon from '@lucide/svelte/icons/calendar';
 	import BookOpenIcon from '@lucide/svelte/icons/book-open';
 	import ListTreeIcon from '@lucide/svelte/icons/list-tree';
+	import LandmarkIcon from '@lucide/svelte/icons/landmark';
 	import ChartColumnIcon from '@lucide/svelte/icons/chart-column';
 	import ChartLineIcon from '@lucide/svelte/icons/chart-line';
 	import ArrowLeftRightIcon from '@lucide/svelte/icons/arrow-left-right';
@@ -71,6 +72,16 @@
 								<a href="/accounts" {...props}>
 									<ListTreeIcon />
 									<span>勘定科目</span>
+								</a>
+							{/snippet}
+						</Sidebar.MenuButton>
+					</Sidebar.MenuItem>
+					<Sidebar.MenuItem>
+						<Sidebar.MenuButton isActive={isActive('/assets')} tooltipContent="固定資産">
+							{#snippet child({ props })}
+								<a href="/assets" {...props}>
+									<LandmarkIcon />
+									<span>固定資産</span>
 								</a>
 							{/snippet}
 						</Sidebar.MenuButton>
