@@ -10,6 +10,7 @@
     reason = "統合テストは 1 シナリオを 1 関数で通して、準備と検証を同じ場所に置く"
 )]
 
+mod api_keys;
 mod assets;
 mod backup;
 mod embedded;

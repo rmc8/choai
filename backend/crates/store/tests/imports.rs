@@ -58,7 +58,7 @@ fn bank_profile() -> CsvImportProfile {
 #[test]
 fn import_sources_schema_constraints() -> Result<(), Box<dyn std::error::Error>> {
     let db = Db::open_in_memory()?;
-    assert_eq!(db.schema_version()?, 9);
+    assert_eq!(db.schema_version()?, 10);
     db.with_conn(|conn| {
         conn.execute(
             "INSERT INTO import_sources

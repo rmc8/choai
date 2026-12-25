@@ -40,7 +40,8 @@ const child = spawn(
 		'--bind',
 		`127.0.0.1:${port}`,
 		'--static-dir',
-		staticDir
+		staticDir,
+		'--mcp-http'
 	],
 	{ stdio: 'inherit' }
 );

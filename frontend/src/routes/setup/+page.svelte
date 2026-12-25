@@ -55,10 +55,10 @@
 						autocomplete="off"
 						bind:value={token}
 						aria-invalid={error !== null}
-						placeholder="choai serve --token-fileの内容"
+						placeholder="アクセストークンまたはAPIキー"
 					/>
 					<Field.FieldDescription>
-						choai serve --token-file &lt;path&gt; に保存されたトークンを貼り付けます。
+						サーバーのデータフォルダにあるtokenファイルの内容か、設定画面で発行したAPIキーを貼り付けます。
 					</Field.FieldDescription>
 					{#if error !== null}
 						<Field.FieldError>{error}</Field.FieldError>

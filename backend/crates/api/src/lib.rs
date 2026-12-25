@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+mod api_keys;
 pub mod assets_dto;
 mod assets_handlers;
 mod auth;
@@ -33,7 +34,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
-use axum::routing::{get, post, put};
+use axum::routing::{delete, get, post, put};
 use choai_store::Db;
 use thiserror::Error;
 
@@ -106,6 +107,8 @@ pub struct ApiState {
     pub config: Arc<ApiConfig>,
     /// SPA の静的ファイルを配信するディレクトリ（設定時のみ非 API の GET を公開）。
     pub static_site: Option<Arc<PathBuf>>,
+    /// `/mcp` の Streamable HTTP を公開しているか（`/v1/info` で返す）。
+    pub mcp_http: bool,
 }
 
 impl ApiState {
@@ -116,6 +119,7 @@ impl ApiState {
             db,
             config: Arc::new(config),
             static_site: None,
+            mcp_http: false,
         }
     }
 
@@ -323,7 +327,8 @@ pub fn router(state: ApiState) -> Router {
 }
 
 /// ルーターをオプション付きで構築する。
-pub fn router_with_options(state: ApiState, options: RouterOptions) -> Router {
+pub fn router_with_options(mut state: ApiState, options: RouterOptions) -> Router {
+    state.mcp_http = options.mcp_http;
     let state = match options.static_dir {
         Some(dir) => state.with_static_site(dir),
         None => state,
@@ -331,6 +336,12 @@ pub fn router_with_options(state: ApiState, options: RouterOptions) -> Router {
     let has_static = state.static_site.is_some();
     let mut app = Router::new()
         .route("/healthz", get(handlers::healthz))
+        .route("/v1/info", get(handlers::server_info))
+        .route(
+            "/v1/api-keys",
+            get(api_keys::list_api_keys).post(api_keys::create_api_key),
+        )
+        .route("/v1/api-keys/{id}", delete(api_keys::delete_api_key))
         .merge(ledger_routes())
         .merge(assets_routes())
         .merge(securities_routes())

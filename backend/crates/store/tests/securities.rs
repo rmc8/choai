@@ -138,7 +138,7 @@ fn schema_version_is_current() -> Result<(), Box<dyn std::error::Error>> {
     let dir = TempDir::new()?;
     let path = dir.path().join("choai.db");
     let db = Db::open(&path)?;
-    assert_eq!(db.schema_version()?, 9);
+    assert_eq!(db.schema_version()?, 10);
     Ok(())
 }
 
@@ -616,7 +616,7 @@ fn upgrades_v5_database_keeping_legacy_foreign_rows_detectable()
     }
 
     let db = Db::open(&path)?;
-    assert_eq!(db.schema_version()?, 9);
+    assert_eq!(db.schema_version()?, 10);
     let tx = db
         .get_securities_transaction(1)?
         .expect("legacy transaction");

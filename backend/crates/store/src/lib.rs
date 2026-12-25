@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+mod api_keys;
 mod audit;
 mod backup;
 mod db;
@@ -17,6 +18,7 @@ pub mod imports;
 pub mod ledger;
 mod migrations;
 pub mod securities;
+pub use api_keys::ApiKeyRecord;
 pub use imports::{ImportApplyResult, ImportSourceRecord};
 
 pub use audit::{AuditAction, AuditLogRow, NewAuditEntry, append_journal_audit};

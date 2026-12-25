@@ -7,7 +7,7 @@ use choai_core::{
     OpeningBalance, ProfitAndLoss, Side, SourceKind, TaxCategory, TaxYear, TrialBalance,
     TrialBalanceRow, Yen,
 };
-use choai_store::{AuditLogRow, ImportApplyResult, ImportSourceRecord};
+use choai_store::{ApiKeyRecord, AuditLogRow, ImportApplyResult, ImportSourceRecord};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -629,6 +629,59 @@ impl From<JournalBook> for JournalBookDto {
 pub struct HealthDto {
     /// `"ok"`。
     pub status: &'static str,
+}
+
+/// API キーの一覧・発行結果（ハッシュは含めない）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ApiKeyDto {
+    /// キー ID。
+    pub id: i64,
+    /// 表示名。
+    pub name: String,
+    /// 一覧に出す先頭文字列。
+    pub key_prefix: String,
+    /// 最後に使われた日時（UTC、ISO 8601）。
+    pub last_used_at: Option<String>,
+    /// 失効日時（UTC、ISO 8601）。
+    pub revoked_at: Option<String>,
+    /// 作成日時（UTC、ISO 8601）。
+    pub created_at: String,
+}
+
+impl From<ApiKeyRecord> for ApiKeyDto {
+    fn from(value: ApiKeyRecord) -> Self {
+        Self {
+            id: value.id,
+            name: value.name,
+            key_prefix: value.key_prefix,
+            last_used_at: value.last_used_at,
+            revoked_at: value.revoked_at,
+            created_at: value.created_at,
+        }
+    }
+}
+
+/// API キー発行のリクエスト。
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct CreateApiKey {
+    /// 表示名。
+    pub name: String,
+}
+
+/// API キー発行のレスポンス。平文キーはこのときだけ返す。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct CreatedApiKey {
+    /// 保存されたキーの情報。
+    pub api_key: ApiKeyDto,
+    /// 発行した平文キー。
+    pub plaintext_key: String,
+}
+
+/// サーバーの設定情報。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct ServerInfoDto {
+    /// `/mcp` の Streamable HTTP が有効か。
+    pub mcp_http: bool,
 }
 
 /// エラー封筒の本体。

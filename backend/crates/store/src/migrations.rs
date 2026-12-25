@@ -16,6 +16,7 @@ const MIGRATIONS: &[M<'static>] = &[
     )),
     M::up(include_str!("../migrations/0008_securities_income_tax.sql")),
     M::up(include_str!("../migrations/0009_import_sources.sql")),
+    M::up(include_str!("../migrations/0010_api_keys.sql")),
 ];
 
 fn migrations() -> Migrations<'static> {

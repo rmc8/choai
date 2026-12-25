@@ -13,7 +13,7 @@ use crate::ApiState;
 use crate::dto::{
     AccountDto, AuditLogDto, BalanceSheetDto, CreateAccount, CreateFiscalYear, CreateJournal,
     FiscalYearDto, GeneralLedgerDto, HealthDto, ImportApplyResultDto, ImportCsvRequest,
-    ImportPreviewDto, ImportSourceDto, JournalBookDto, JournalDto, ProfitAndLossDto,
+    ImportPreviewDto, ImportSourceDto, JournalBookDto, JournalDto, ProfitAndLossDto, ServerInfoDto,
     TrialBalanceDto, UpdateAccount, UpdateFiscalYear, UpdateJournal, parse_year, to_new_journal,
 };
 use crate::error::ApiError;
@@ -71,6 +71,12 @@ fn year_query(params: &FiscalYearQuery) -> Result<TaxYear, ApiError> {
 
 pub(crate) async fn healthz() -> Json<HealthDto> {
     Json(HealthDto { status: "ok" })
+}
+
+pub(crate) async fn server_info(State(state): State<ApiState>) -> Json<ServerInfoDto> {
+    Json(ServerInfoDto {
+        mcp_http: state.mcp_http,
+    })
 }
 
 pub(crate) async fn list_fiscal_years(

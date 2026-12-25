@@ -15,6 +15,7 @@ choai-mcp = { path = "../mcp" }
 choai-store = { path = "../store" }
 getrandom = "0.3"
 serde = { version = "1", features = ["derive"] }
+sha2 = "0.10"
 serde_json = "1"
 thiserror = "2"
 tokio = { version = "1", features = ["fs", "net", "rt", "rt-multi-thread", "macros", "sync"] }

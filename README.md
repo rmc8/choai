@@ -85,11 +85,22 @@ cargo build --release -p choai-cli --bin choai
 ./target/release/choai serve --db ../data/choai.db --token-file ../data/token --static-dir ../frontend/build
 ```
 
-既定の待受は`127.0.0.1:8787`です。`--mcp-http`を付けると`/mcp`でStreamable HTTPのMCPサーバーも公開します（既定無効、Bearer認証必須）。
+既定の待受は`127.0.0.1:8787`です。`--mcp-http`を付けると`/mcp`でStreamable HTTPのMCPサーバーも公開します（既定無効、Bearer認証必須）。Dockerイメージの既定コマンドは`--mcp-http`付きです。
 
 ### MCPサーバー
 
-stdioサーバーは`choai mcp --db <path>`で起動します。MCPクライアントの設定例です。
+stdioサーバーは`choai mcp --db <path>`で起動します。MCPクライアントの設定例です。HTTPの場合は`--mcp-http`付きで`choai serve`を起動し、設定画面でAPIキーを発行して次のように接続します。
+
+```json
+{
+  "mcpServers": {
+    "choai": {
+      "url": "http://127.0.0.1:8787/mcp",
+      "headers": { "Authorization": "Bearer <APIキー>" }
+    }
+  }
+}
+```
 
 ```json
 {
@@ -169,8 +180,8 @@ choai export --db <path> --csv <table> --output <file>
 > [!WARNING]
 > バックアップとDBファイルは平文のSQLiteです。OSのディスク暗号化とファイル権限で保護し、トークンとバックアップを第三者へ渡さないでください。
 
-- APIとMCP HTTPは`Authorization: Bearer <token>`で認証します。`choai serve`は既定で`127.0.0.1`にのみ待ち受けます。
-- MCPのHTTPエンドポイントは`--mcp-http`を指定したときだけ有効になります。
+- APIとMCP HTTPは`Authorization: Bearer <token>`で認証します。トークンファイルの値に加え、設定画面で発行したAPIキーも使えます。APIキーは発行時に一度だけ全文を表示し、サーバーには`SHA-256`だけを保存します。
+- MCPのHTTPエンドポイントは`--mcp-http`を指定したときだけ有効になります。設定画面のMCP欄に接続先とクライアント設定例を表示します。
 - 為替レートは計算時に取得せず、出所と取得日つきで保存した値を使います。レートが未登録の日付は推測せずエラーにします。
 - 監査ログは仕訳の訂正・削除を追記型で記録し、`choai verify`で帳簿全体の整合を検査できます。
 

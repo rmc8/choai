@@ -11,6 +11,7 @@ use choai_core::{
     NewJournal, OpeningBalance, ProfitAndLoss, TaxYear, TrialBalance, VerificationReport,
 };
 
+use crate::api_keys::ApiKeyRecord;
 use crate::audit::{self, AuditLogRow, NewAuditEntry};
 use crate::backup;
 use crate::error::StoreError;
@@ -245,6 +246,65 @@ impl Db {
     /// クエリまたは保存値の変換に失敗した場合。
     pub fn get_import_source(&self, id: i64) -> Result<Option<ImportSourceRecord>, StoreError> {
         self.with_conn(|conn| crate::imports::get_import_source(conn, id))
+    }
+
+    /// API キーを保存し、作成された行を返す。
+    ///
+    /// # Errors
+    ///
+    /// 制約違反（ハッシュ重複など）、`SQLite` エラー、またはロックが poison された場合。
+    pub fn create_api_key(
+        &self,
+        name: &str,
+        key_prefix: &str,
+        key_hash: &str,
+    ) -> Result<ApiKeyRecord, StoreError> {
+        self.with_conn(|conn| crate::api_keys::create_api_key(conn, name, key_prefix, key_hash))
+    }
+
+    /// API キーを ID で取得する。
+    ///
+    /// # Errors
+    ///
+    /// クエリに失敗した場合。
+    pub fn get_api_key(&self, id: i64) -> Result<Option<ApiKeyRecord>, StoreError> {
+        self.with_conn(|conn| crate::api_keys::get_api_key(conn, id))
+    }
+
+    /// API キーを新しい順（作成日時の降順）で返す。
+    ///
+    /// # Errors
+    ///
+    /// クエリに失敗した場合。
+    pub fn list_api_keys(&self) -> Result<Vec<ApiKeyRecord>, StoreError> {
+        self.with_conn(crate::api_keys::list_api_keys)
+    }
+
+    /// 失効していない API キーをハッシュで取得する。
+    ///
+    /// # Errors
+    ///
+    /// クエリに失敗した場合。
+    pub fn find_active_api_key(&self, key_hash: &str) -> Result<Option<ApiKeyRecord>, StoreError> {
+        self.with_conn(|conn| crate::api_keys::find_active_api_key(conn, key_hash))
+    }
+
+    /// API キーの最終使用日時を更新する。
+    ///
+    /// # Errors
+    ///
+    /// 更新に失敗した場合。
+    pub fn touch_api_key_used(&self, id: i64) -> Result<(), StoreError> {
+        self.with_conn(|conn| crate::api_keys::touch_api_key_used(conn, id))
+    }
+
+    /// API キーを失効させる。存在すれば `true`、無ければ `false`。
+    ///
+    /// # Errors
+    ///
+    /// 更新に失敗した場合。
+    pub fn revoke_api_key(&self, id: i64) -> Result<bool, StoreError> {
+        self.with_conn(|conn| crate::api_keys::revoke_api_key(conn, id))
     }
 
     /// 会計年度を作る（状態は `open`）。

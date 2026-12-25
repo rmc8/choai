@@ -30,4 +30,4 @@ USER nonroot:nonroot
 EXPOSE 8787
 VOLUME ["/data"]
 ENTRYPOINT ["/usr/local/bin/choai"]
-CMD ["serve", "--db", "/data/choai.db", "--token-file", "/data/token", "--bind", "0.0.0.0:8787", "--static-dir", "/app/web"]
+CMD ["serve", "--db", "/data/choai.db", "--token-file", "/data/token", "--bind", "0.0.0.0:8787", "--static-dir", "/app/web", "--mcp-http"]

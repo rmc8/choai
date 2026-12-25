@@ -1021,3 +1021,21 @@ export interface HousingLoanCreditResult {
 	assumptions: string[];
 	disclaimer: string;
 }
+
+export interface ApiKeyInfo {
+	id: number;
+	name: string;
+	key_prefix: string;
+	last_used_at: string | null;
+	revoked_at: string | null;
+	created_at: string;
+}
+
+export interface CreatedApiKey {
+	api_key: ApiKeyInfo;
+	plaintext_key: string;
+}
+
+export interface ServerInfo {
+	mcp_http: boolean;
+}
